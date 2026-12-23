@@ -1,5 +1,11 @@
 # Branchport release notes
 
+## 1.2.2 — Sidebar profile and logout
+
+The sidebar now shows the connected GitHub avatar and username. Click the profile to open GitHub. If the photo cannot load, Branchport shows an initial. Log out removes the selected Branchport credential from Windows after confirmation. Local repositories and the browser session remain intact. Additional accounts can be managed in Settings.
+
+Quit previous versions from the tray before installing this unsigned Windows preview.
+
 ## 1.2.1 — Automatic verification code copying
 
 Branchport copies each new device code before opening GitHub. Press Ctrl+V on the GitHub verification page. Copy Code remains available. Branchport requests Windows clipboard history exclusion and clears the code when the dialog finishes if the clipboard still belongs to this session.

@@ -6,6 +6,7 @@ from worker import Worker
 from sync import *
 import backup
 from connect import Connect
+from sidebar_profile import ProfileButton
 import vault
 from explorer import Explorer, GROUPS
 from datetime import timedelta
@@ -127,10 +128,14 @@ class Window(QMainWindow,Explorer):
         names.insert(2,'Explore GitHub')
         self.nav.addItems(names)
         rail.addWidget(self.nav)
-        self.account=label('','muted')
+        self.account=ProfileButton(self)
+        self.account.clicked.connect(lambda: webbrowser.open('https://github.com/'+self.account.account_id))
         rail.addWidget(self.account)
-        rail.addWidget(button('Connect GitHub',self.connect_account,True))
-        rail.addWidget(label('   Branchport   ·   1.2.1','muted'))
+        self.sign_in=button('Connect GitHub',self.connect_account,True)
+        self.sign_out=button('Log out',lambda:self.disconnect(self.account.account_id))
+        rail.addWidget(self.sign_in)
+        rail.addWidget(self.sign_out)
+        rail.addWidget(label('   Branchport   ·   1.2.2','muted'))
         body=QVBoxLayout()
         body.setContentsMargins(24,25,30,18)
         body.setSpacing(16)
@@ -304,6 +309,8 @@ class Window(QMainWindow,Explorer):
           background:{card};border:1px solid {line};border-radius:6px;padding:6px;alternate-background-color:{alt}}}
         QTableWidget {{padding:0px}}
         QPushButton {{padding:6px 10px;font-weight:500}}
+        QPushButton#identity {{background:transparent;border:none;text-align:left;padding:6px 3px}}
+        QPushButton#identity:hover {{background:{selected}}}
         QPushButton:hover,QMenu::item:selected {{background:{selected};color:{emphasis}}}
         QPushButton#primary {{background:#4778DB;color:white;border:none}}
         QPushButton#primary:hover {{background:#3967BD}}
@@ -324,7 +331,9 @@ class Window(QMainWindow,Explorer):
         drives=self.worker.drives
         accounts=db.rows('account')
         active={a['id'] for a in accounts}
-        self.account.setText('   '+('@'+accounts[-1].get('login',accounts[-1]['id']) if accounts else 'No account connected'))
+        self.account.display(accounts[-1] if accounts else None)
+        self.sign_in.setVisible(not accounts)
+        self.sign_out.setVisible(bool(accounts))
         self.accounts.fill([(a['id'],'@'+a.get('login',a['id']),a.get('name',''),a['last'],a.get('error') or ('Reconnect' if a.get('expires') and a['expires']<=datetime.now().timestamp() else 'Connected')) for a in accounts])
         counts={}
         for d in ds:counts[d['repo']]=counts.get(d['repo'],0)+1
@@ -406,10 +415,10 @@ class Window(QMainWindow,Explorer):
             self.status.setText('Connected as @'+profile['login']+(' · Resume to load repositories' if self.worker.paused else ''))
             self.worker.add('Refresh',profile['id'],'authorized')
         dialog.deleteLater()
-    def disconnect(self):
+    def disconnect(self,account_id=None):
         self.idle()
-        a=self.selected(self.accounts)
-        if self.ask('Disconnect '+a+' and remove its Branchport credential? Local copies and shared Git credentials stay in place.'):
+        a=account_id or self.selected(self.accounts)
+        if self.ask('Log out of @'+a+' in Branchport? This removes its Branchport credential on this PC. Your repositories and GitHub browser session stay intact.'):
             if self.db.get('account',a).get('device'):
                 vault.delete(a)
             self.db.remove('account',a)

@@ -1,6 +1,8 @@
-# Branchport 1.2.1
+# Branchport 1.2.2
 
 ## Account setup
+
+After connecting, the sidebar shows the latest account with a clickable profile picture and username. Use **Log out** to disconnect that account or manage other accounts in Settings. Branchport fetches the public avatar directly from GitHub without an access token. If unavailable, it displays an initial.
 
 The owner of Branchport Desktop must enable **Device Flow** in [GitHub App settings](https://github.com/settings/apps) and save it. For fetching repository contents, grant **Contents → Read-only** and keep the required metadata permission. Install the app on the intended account and choose which repositories to expose. Approve pending installation permission changes if applicable. A private registration limits where the app can be installed. No webhook, redirect URI or client secret is required by this desktop flow.
 
@@ -32,7 +34,7 @@ The default light theme uses bundled [Inter](src/fonts/OFL.txt). Select Dark the
 7. **Reports & exports** writes seven inventory and history files to %LOCALAPPDATA%\Branchport\Reports. Export a copy to a safe drive, especially backup-manifest.json. After reinstalling, recover a trusted manifest, reconnect GitHub, then review drive mappings. CSV and XLSX imports merge tags, category and unused owner/repository paths by known ID. They cannot restore a Git database.
 8. Exit from the tray before installing a newer build over this version. Uninstall via Windows Installed apps. Keep personal files outside the program directory. The SQLite database, reports, backup roots, repositories and shared Git credentials survive uninstall. Disconnecting stops this app using an account. Revoke OAuth in GitHub or remove shared credentials separately if needed.
 
-For portable use, copy the entire **dist\v1.2.1\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
+For portable use, copy the entire **dist\v1.2.2\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
 
 ## Data protection
 
@@ -53,6 +55,7 @@ python -m pip install -r requirements.txt
 python src/app.py
 python tests/catalog.py
 python tests/device_flow.py
+python tests/sidebar.py
 python tests/public_ui.py
 python tests/integration.py
 python tests/worker_test.py

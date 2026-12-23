@@ -35,6 +35,8 @@ jobs:
         run: |
           if ($env:RELEASE_TAG -cne ('v' + (Get-Content VERSION -Raw).Trim())) { throw 'Tag must match VERSION' }
           python -m pip install -r requirements.txt
+      - name: Test profile and logout
+        run: python tests/sidebar.py
       - name: Test catalog
         run: python tests/catalog.py
       - name: Test browser authorization states and repository access
