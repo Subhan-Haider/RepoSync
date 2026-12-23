@@ -78,6 +78,15 @@ def apply(window,light):
         QToolTip {{color:{ink};background:{card};border:1px solid {line};padding:5px}}
         QLabel#deviceCode {{font-size:16pt;font-weight:650;border:1px solid {line};border-radius:{RADIUS}px;padding:12px;letter-spacing:3px}}
         QFrame#rail QListWidget {{border:0;padding:0}}
+        QLabel#railCaption {{color:{muted};font-size:8pt;font-weight:600;padding:4px 8px}}
+        QFrame#railDivider {{background:{line};border:none}}
+        QListWidget#railNav {{background:transparent;outline:0}}
+        QListWidget#railNav::item {{padding:9px 10px;margin:1px 0;border:1px solid transparent;border-radius:6px}}
+        QListWidget#railNav::item:hover:!selected {{background:{alt}}}
+        QListWidget#railNav::item:selected {{background:{selected};color:{emphasis};border:1px solid {line};font-weight:600}}
+        QPushButton#railSearch {{text-align:left;background:{card};padding:8px 10px}}
+        QPushButton#railTool {{text-align:left;background:transparent;border:1px solid transparent;padding:7px 10px}}
+        QPushButton#railTool:hover {{background:{selected};border-color:{line}}}
         QFrame#metrics {{background:{alt};border-radius:{RADIUS}px}}
         QFrame#metrics QWidget {{background:transparent}}
         QAbstractSpinBox {{padding:5px 25px 5px 8px;min-height:20px}}

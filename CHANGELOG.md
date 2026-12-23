@@ -1,5 +1,9 @@
 # Branchport release notes
 
+## 1.7.4 — Sidebar refinement
+
+- Group workspace navigation and tools, improve selection styling and separate account controls.
+
 ## 1.7.3 — Publishing controls
 
 - Style the publishing branch selector and show a clear empty state.
