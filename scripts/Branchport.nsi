@@ -171,10 +171,12 @@ Function Types
  Pop $Dialog
  ${NSD_CreateRadioButton} 0 0 100% 13u "Recommended    /    Use the default folder"
  Pop $0
+ ${NSD_AddStyle} $0 ${WS_GROUP}
  ${NSD_CreateRadioButton} 0 16u 100% 13u "Custom    /    Choose a folder for your account"
  Pop $Choice
  ${NSD_CreateGroupBox} 0 34u 100% 48u "Install for"
  Pop $1
+ ${NSD_AddStyle} $1 ${WS_GROUP}
  ${NSD_CreateRadioButton} 9u 46u 90% 13u "Only me   (no administrator permission required)"
  Pop $2
  ${NSD_AddStyle} $2 ${WS_GROUP}
@@ -192,6 +194,7 @@ Function Types
  ${EndIf}
  ${NSD_CreateLabel} 0 91u 100% 25u "Git and Git Credential Manager let Branchport clone repositories and synchronize commits."
  Pop $0
+ ${NSD_AddStyle} $0 ${WS_GROUP}
  ${NSD_CreateLabel} 0 118u 100% 19u "Checking Git..."
  Pop $Label
  Call Detect
