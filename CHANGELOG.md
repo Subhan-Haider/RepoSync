@@ -1,5 +1,14 @@
 # Branchport release notes
 
+## 1.4.0 — Dashboard and desktop workspace
+
+- See live repository, drive, language and synchronization summaries on Dashboard.
+- Search destinations and filter activity history by task, outcome and text.
+- Find relevant actions in each page header. Select a row to enable the corresponding tools.
+- Updated Explore, Sync, Destinations, USB, Backups, Reports, Activity and Settings with consistent tables, typography, controls and empty states in both themes.
+
+Quit earlier versions before installing this unsigned Windows preview. Keep your portable Data folder if you use portable mode.
+
 ## 1.3.0 — A simpler repository view
 
 Search and filter in one row, select multiple repositories with a click, and see how many will download. The table shows owners beneath project names, language colors, visibility labels, readable dates and file sizes. Choose Columns to show extra fields or Actions to organize projects. Sidebar icons identify each workspace.

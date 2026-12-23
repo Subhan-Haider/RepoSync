@@ -1,4 +1,8 @@
-# Branchport 1.3.0
+# Branchport 1.4.0
+
+## Dashboard and workspace
+
+Dashboard summarizes your local catalog, visibility, downloaded projects, drives, backup sizes, synchronization state, languages and recent history. The language breakdown counts repositories by primary language. Local storage estimates use GitHub size data. Use Manage to adjust the sync schedule. In Destinations, search by name, path or branch and use Open in or Git tools for the selected copy. Activity history supports text, task and result filters over the latest 500 entries. Double-click an event to see details.
 
 ## Repository view
 
@@ -40,7 +44,7 @@ The default light theme uses bundled [Inter](src/fonts/OFL.txt). Select Dark the
 7. **Reports & exports** writes seven inventory and history files to %LOCALAPPDATA%\Branchport\Reports. Export a copy to a safe drive, especially backup-manifest.json. After reinstalling, recover a trusted manifest, reconnect GitHub, then review drive mappings. CSV and XLSX imports merge tags, category and unused owner/repository paths by known ID. They cannot restore a Git database.
 8. Exit from the tray before installing a newer build over this version. Uninstall via Windows Installed apps. Keep personal files outside the program directory. The SQLite database, reports, backup roots, repositories and shared Git credentials survive uninstall. Disconnecting stops this app using an account. Revoke OAuth in GitHub or remove shared credentials separately if needed.
 
-For portable use, copy the entire **dist\v1.3.0\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
+For portable use, copy the entire **dist\v1.4.0\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
 
 ## Data protection
 
@@ -63,6 +67,7 @@ python tests/catalog.py
 python tests/device_flow.py
 python tests/sidebar.py
 python tests/public_ui.py
+python tests/workspace_ui.py
 python tests/integration.py
 python tests/worker_test.py
 python src/app.py --smoke

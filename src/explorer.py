@@ -6,6 +6,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QLineEdit,QComboBox,QSpinBox,QInputDialog,QLabel,
                                 QDialog,QVBoxLayout,QDialogButtonBox)
 import public
+import workspace as ui
+from library_view import FilterBox
 
 GROUPS=['All repositories','My GitHub Repositories','Organization Repositories',
         'Imported Public Repositories','Favorites','Recently Downloaded','Archived Projects']
@@ -16,27 +18,25 @@ class Explorer:
         self.worker.update_notice.connect(self.notify_update)
         self.explore_data={}
         self.explore_filters={}
-        v=self.page('Discover public repositories on GitHub. Downloads keep their original owner and remote.')
-        self.query=QLineEdit()
-        self.query.setPlaceholderText('Repository name')
+        v=self.page('')
+        self.query=ui.search('Search public repositories')
         self.query.returnPressed.connect(self.find_public)
         self.language=QLineEdit()
         self.language.setPlaceholderText('Language')
         self.topic=QLineEdit()
         self.topic.setPlaceholderText('Topic')
-        row(v,self.query,self.language,self.topic,button('Search',self.find_public,True),
-            button('Import Repository',self.import_url))
+        fields=row(v,self.query,self.language,self.topic,button('Search',self.find_public,True))
+        for i,weight in enumerate([3,1,1]):fields.setStretch(i,weight)
         self.stars=QSpinBox()
         self.stars.setRange(0,10000000)
         self.stars.setPrefix('Min stars   ')
-        self.fresh=QComboBox()
+        self.fresh=FilterBox()
         self.fresh.addItems(['Any push date','Last week','Last month','Last year'])
-        self.order=QComboBox()
+        self.order=FilterBox()
         self.order.addItems(['Best match','Most stars','Most forks','Recently updated'])
-        row(v,self.stars,self.fresh,self.order,None,button('Open GitHub',self.open_public))
+        open_link=button('Open GitHub',self.open_public)
+        row(v,self.stars,self.fresh,self.order,None,open_link)
         self.found=self.grid(v,'Repository|Stars|Language|Source|Updated|Description')
-        for j,w in enumerate([232,85,115,90,112,340]):
-            self.found.setColumnWidth(j,w)
         self.found.horizontalHeader().setSortIndicator(-1,Qt.AscendingOrder)
         self.found.itemSelectionChanged.connect(self.describe)
         self.found.cellDoubleClicked.connect(lambda *_:self.open_public())
@@ -50,9 +50,10 @@ class Explorer:
         self.previous.setEnabled(False)
         self.next_page.setEnabled(False)
         self.page_info=label('','muted')
-        row(v,self.previous,self.page_info,self.next_page,None,
-            button('Add to library',lambda:self.add_public(False)),
-            button('Download selected',lambda:self.add_public(True),True))
+        add=button('Add to library',lambda:self.add_public(False))
+        download=button('Download selected',lambda:self.add_public(True),True)
+        row(v,self.previous,self.page_info,self.next_page,None,add,download)
+        ui.bind(self.found,(add,0),(download,0),(open_link,1))
 
     def notify_update(self,text):
         self.status.setText(text)

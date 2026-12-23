@@ -6,6 +6,7 @@ from worker import Worker
 from sync import *
 import backup
 import library_view as library
+import workspace as ui
 from connect import Connect
 from sidebar_profile import ProfileButton
 import vault
@@ -56,6 +57,18 @@ class Grid(QTableWidget):
         self.setWordWrap(False)
         for j in range(len(headers)):
             self.setColumnWidth(j,220 if j==0 else 145)
+    def paintEvent(self,event):
+        super().paintEvent(event)
+        if getattr(self,'empty','') and (not self.rowCount() or getattr(self,'no_matches',False)):
+            p=QPainter(self.viewport())
+            p.setPen(QColor('#8491a4'))
+            rect=self.viewport().rect()
+            if rect.height()>115 and hasattr(self,'empty_icon'):
+                self.empty_icon.paint(p,rect.center().x()-14,rect.center().y()-33,28,28)
+                rect.translate(0,17)
+            p.drawText(rect,Qt.AlignCenter,self.empty)
+            p.end()
+
     def ids(self):
         return [self.item(i.row(),0).data(Qt.UserRole) for i in self.selectionModel().selectedRows() if not self.isRowHidden(i.row())]
     def fill(self,rows):
@@ -139,7 +152,7 @@ class Window(QMainWindow,Explorer):
         self.sign_out=button('Log out',lambda:self.disconnect(self.account.account_id))
         rail.addWidget(self.sign_in)
         rail.addWidget(self.sign_out)
-        rail.addWidget(label('   Branchport   ·   1.3.0','muted'))
+        rail.addWidget(label('   Branchport   ·   1.4.0','muted'))
         body=QVBoxLayout()
         body.setContentsMargins(24,25,30,18)
         body.setSpacing(16)
@@ -151,17 +164,25 @@ class Window(QMainWindow,Explorer):
         self.import_button=button('+  Import Repository',self.import_url)
         self.download_button=button('Download',self.download,True)
         self.download_button.setIcon(library.icon(library.DOWNLOAD,'white'))
-        row(body,self.title,self.library_count,None,self.pauser,self.sync_all,self.import_button,self.download_button)
+        header=row(body,self.title,self.library_count,None,self.pauser,self.sync_all,self.import_button,self.download_button)
         self.stack=QStackedWidget()
         body.addWidget(self.stack,1)
         self.status=label('Ready','muted')
         self.bar=QProgressBar()
         self.bar.setFixedSize(144,5)
+        self.bar.hide()
         self.bar.setTextVisible(False)
         row(body,self.status,None,self.bar)
         self.nav.currentRowChanged.connect(lambda i:(self.stack.setCurrentIndex(i),self.title.setText(names[i])))
         self.build()
         self.build_explorer(row,button,label)
+        self.page_buttons={
+            4:button('+  Add destination',lambda:self.nav.setCurrentRow(1),True),
+            6:button('Back up all',self.backup_all,True),
+            7:button('Generate reports',lambda:self.worker.add('Export',str(self.db.root/'Reports')),True),
+            9:button('Save settings',self.save,True)}
+        for action in self.page_buttons.values():header.addWidget(action)
+        self.sync_all.setIcon(library.icon(library.REFRESH,'white'))
         self.nav.currentRowChanged.connect(self.page_actions)
         explore=self.stack.widget(9)
         self.stack.removeWidget(explore)
@@ -180,28 +201,12 @@ class Window(QMainWindow,Explorer):
         return v
     def grid(self,v,headers):
         g=Grid(headers.split('|'))
+        if not headers.startswith("Owner /"):ui.configure(g,headers)
         v.addWidget(g,1)
         return g
     def build(self):
-        v=self.page('Workspace overview    /    All connected accounts')
-        cards=QGridLayout()
-        v.addLayout(cards)
-        self.metrics=[]
-        for j,title in enumerate(['Repositories','Downloaded','Pending copies','Synced repos','Needs attention','Destinations','Online volumes','Backup MiB']):
-            card=QFrame()
-            card.setObjectName('card')
-            c=QVBoxLayout(card)
-            c.setContentsMargins(14,8,14,8)
-            c.addWidget(label(title,'muted'))
-            value=label('0','metric')
-            c.addWidget(value)
-            self.metrics.append(value)
-            cards.addWidget(card,j//4,j%4)
-        self.health=QProgressBar()
-        self.health.setFixedHeight(20)
-        v.addWidget(self.health)
-        self.summary=label('','muted')
-        v.addWidget(self.summary)
+        v=self.page('')
+        self.overview=ui.Dashboard(v,row,button,self.nav)
         row(v,label('Recent activity','section'),None,button('View history',lambda:self.nav.setCurrentRow(8)))
         self.recent=self.grid(v,'Time|Task|Repository|Result|Details')
         v=self.page('')
@@ -256,72 +261,174 @@ class Window(QMainWindow,Explorer):
         self.empty_note=label('','muted')
         self.empty_note.setAlignment(Qt.AlignCenter)
         v.addWidget(self.empty_note,1)
-        v=self.page('Polling runs in the tray. Manual mode disables scheduled pulls. Pause takes effect after the current task.')
+        v=self.page('')
+        schedule=ui.card(v)
         self.interval=QSpinBox()
         self.interval.setRange(0,604800)
         self.interval.setSuffix(' seconds')
         self.interval.setSpecialValueText('Manual only')
         self.interval.setValue(self.cfg.get('interval',0))
-        presets=QComboBox()
+        presets=library.FilterBox()
         presets.addItems(['Choose interval','Manual','30 seconds','1 minute','5 minutes','15 minutes','Hourly'])
         presets.activated.connect(lambda i:self.interval.setValue([0,0,30,60,300,900,3600][i]))
-        row(v,presets,self.interval,button('Apply schedule',self.save,True),None)
-        row(v,button('Sync selected',lambda:self.tasks(self.sync,'Sync')),button('Check updates',lambda:self.tasks(self.sync,'Check')),button('Review changes',lambda:self.inspect(self.sync,'Review')),
-            button('Open terminal',lambda:self.open_copy(self.sync,'Terminal')),button('Push local commits',self.push))
-        v.addWidget(label('Resolve edits or divergence in your editor or terminal, then sync again. Push never forces updates.','muted'))
+        row(schedule,label('Sync schedule','section'),None,presets,self.interval,button('Apply schedule',self.save,True))
+        schedule.addWidget(label('Checks run in the tray. Pausing lets the current task finish. Local edits always stop an update.','muted'))
+        sync_now=button('Sync selected',lambda:self.tasks(self.sync,'Sync'))
+        checks=button('Check updates',lambda:self.tasks(self.sync,'Check'))
+        review=ui.menu_button('Review',[('Review changes',lambda:self.inspect(self.sync,'Review')),
+            ('Open terminal',lambda:self.open_copy(self.sync,'Terminal')),('Push local commits',self.push)])
+        row(v,label('Working copies','section'),None,review,checks,sync_now)
         self.sync=self.grid(v,'Repository|State|Branch|Last success|Details|Folder')
-        v=self.page('Changing a destination creates a fresh copy. Removing a destination leaves files intact.')
-        row(v,button('Add from repositories',lambda:self.nav.setCurrentRow(1),True),button('Change folder',self.change),button('Remove',self.remove),
-            button('Explorer',lambda:self.open_copy(self.dest,'Explorer')),button('VS Code',lambda:self.open_copy(self.dest,'Code')),button('Terminal',lambda:self.open_copy(self.dest,'Terminal')))
-        row(v,*[button(k,lambda k=k:self.inspect(self.dest,k)) for k in ['README','Branches','Tags','Commits','Review']],button('Switch branch',self.switch_branch),None)
+        ui.bind(self.sync,(review,1),(sync_now,0),(checks,0))
+
+        v=self.page('')
+        self.dest_search=ui.search('Search repositories, branches and folders')
+        self.dest_search.textChanged.connect(self.filter_destinations)
+        row(v,self.dest_search)
+        edit=ui.menu_button('Open in',[(name,lambda checked=False,t=tool:self.open_copy(self.dest,t))
+            for name,tool in [('File Explorer','Explorer'),('VS Code','Code'),('Terminal','Terminal')]])
+        inspect=ui.menu_button('Git tools',[(k,lambda checked=False,t=k:self.inspect(self.dest,t))
+            for k in ['README','Branches','Tags','Commits','Review']]+[('Switch branch',self.switch_branch)])
+        change=button('Change folder',self.change)
+        remove=button('Remove',self.remove)
+        row(v,label('Local copies','section'),None,edit,inspect,change,remove)
         self.dest=self.grid(v,'Repository|State|Branch|First download|Path')
-        v=self.page('Fixed and removable volumes are matched by Windows volume GUID, even after a letter change.')
-        self.usb=QCheckBox('Sync on arrival when polling is enabled')
+        ui.bind(self.dest,(edit,1),(inspect,1),(change,1),(remove,0))
+        v.addWidget(label('Changing a folder creates a new copy. Removing a destination keeps your files.','muted'))
+
+        v=self.page('')
+        arrival=ui.card(v)
+        self.usb=ui.Toggle('Sync on arrival')
         self.usb.setChecked(self.cfg.get('usb',True))
-        row(v,self.usb,button('Save',self.save),None)
+        row(arrival,label('Drive detection','section'),None,self.usb,button('Save',self.save,True))
+        arrival.addWidget(label('With scheduled sync enabled, Branchport recognizes a returning drive even when its letter changes.','muted'))
+        self.drive_summary=label('','muted')
+        row(v,label('Storage volumes','section'),None,self.drive_summary)
         self.disks=self.grid(v,'Mount|State|Copies|Free GiB|Volume ID')
-        v=self.page('Bundles protect Git history only. Uncommitted files, submodule contents and LFS objects are excluded.')
-        row(v,button('Add backup folder',self.add_base),button('Forget folder',self.forget),button('Back up all',self.backup_all,True),None)
+
+        v=self.page('')
+        forget=button('Forget folder',self.forget)
+        row(v,label('Backup folders','section'),None,forget,button('+  Add folder',self.add_base))
         self.bases=self.grid(v,'Backup root|State')
-        self.bases.setMaximumHeight(108)
-        self.bases.setColumnWidth(0,500)
+        self.bases.setMaximumHeight(118)
+        self.bases.setMinimumHeight(80)
+        self.bases.setColumnWidth(0,510)
+        ui.bind(self.bases,(forget,1))
         self.hours=QSpinBox()
         self.keep=QSpinBox()
         for spin,key,special in [(self.hours,'hours','Manual'),(self.keep,'keep','Unlimited')]:
             spin.setRange(0,9999)
             spin.setSpecialValueText(special)
             spin.setValue(self.cfg.get(key,0))
-        row(v,label('Every (hours)'),self.hours,label('Keep per copy / root'),self.keep,button('Apply policy',self.save),None)
+            spin.setMinimumWidth(114)
+        policy=ui.card(v)
+        row(policy,label('Every (hours)'),self.hours,None,label('Versions per copy and folder'),self.keep,None,button('Apply policy',self.save))
+        verify=button('Verify',lambda:self.tasks(self.versions,'Verify'))
+        compare=button('Compare two',self.compare)
+        restore=button('Restore…',self.restore)
+        row(v,label('Saved versions','section'),None,verify,compare,restore)
         self.versions=self.grid(v,'Repository|Created|MiB|State|Bundle')
-        row(v,button('Verify',lambda:self.tasks(self.versions,'Verify')),button('Compare two',self.compare),button('Restore to new folder',self.restore,True),None)
-        v=self.page('Inventory includes private repository metadata. Export only to trusted locations.')
-        v.addWidget(label('Repository inventory','section'))
-        v.addWidget(label('CSV, Excel, JSON, sync and backup history, configuration manifest and README'))
-        row(v,button('Generate reports',lambda:self.worker.add('Export',str(self.db.root/'Reports')),True),button('Open reports',self.folder),button('Export copy…',self.export),None)
-        v.addWidget(label('Import categories, tags and unused destination paths for known repository IDs.','muted'))
-        row(v,button('Import CSV or Excel',self.import_data),button('Recover configuration',self.recover),None)
+        self.versions.sortItems(1,Qt.DescendingOrder)
+        ui.bind(self.versions,(verify,0),(compare,2),(restore,1))
+        v.addWidget(label('Backups include committed Git history. Save working changes, submodules and LFS files separately.','muted'))
+
+        v=self.page('')
+        reports=ui.card(v,'Repository inventory',7)
+        reports.addWidget(label('Generate CSV, Excel and JSON inventories with activity logs and a backup manifest.','muted'))
+        self.report_path=QLineEdit(str(self.db.root/'Reports'))
+        self.report_path.setReadOnly(True)
+        self.report_path.setCursorPosition(0)
+        row(reports,self.report_path,button('Open folder',self.folder),button('Export copy…',self.export))
+        transfers=QHBoxLayout()
+        transfers.setSpacing(14)
+        v.addLayout(transfers)
+        for title,desc,action,fn,symbol in [
+            ('Import inventory','Merge categories, tags and unused destination paths for known repositories.','Import CSV or Excel',self.import_data,4),
+            ('Recover configuration','Restore missing repository and backup records from a trusted Branchport manifest.','Choose manifest',self.recover,6)]:
+            panel=ui.card(transfers,title,symbol)
+            note=label(desc,'muted')
+            note.setWordWrap(True)
+            panel.addWidget(note)
+            panel.addStretch()
+            row(panel,button(action,fn),None)
+        transfers.setStretch(0,1)
+        transfers.setStretch(1,1)
+        v.addWidget(label('Inventories include private repository metadata. Export only to locations you trust.','muted'))
         v.addStretch()
-        v=self.page('Local activity log   /   Latest 500 events. Double-click to read details.')
+
+        v=self.page('')
+        self.event_search=ui.search('Search tasks, repositories or details')
+        self.event_kind=library.FilterBox()
+        self.event_kind.addItem('All tasks')
+        self.event_state=library.FilterBox()
+        self.event_state.addItem('All results')
+        self.event_count=label('','muted')
+        row(v,self.event_search,self.event_kind,self.event_state)
+        row(v,self.event_count,None,label('Double-click a row for details','muted'))
         self.events=self.grid(v,'Time|Task|Repository|Result|Details')
+        self.event_search.textChanged.connect(self.filter_events)
+        self.event_kind.currentIndexChanged.connect(self.filter_events)
+        self.event_state.currentIndexChanged.connect(self.filter_events)
         for grid in [self.events,self.recent]:
             grid.sortItems(0,Qt.DescendingOrder)
             grid.cellDoubleClicked.connect(lambda r,c,g=grid:self.show_text('Activity',g.item(r,4).text()))
-        v=self.page('Approve access on GitHub in your browser. Branchport keeps your access token in Windows Credential Manager.')
+
+        v=self.page('')
+        profile=button('View profile',lambda:webbrowser.open('https://github.com/'+self.selected(self.accounts)))
+        disconnect=button('Disconnect',self.disconnect)
+        row(v,label('GitHub accounts','section'),None,profile,disconnect,button('Connect GitHub',self.connect_account))
         self.accounts=self.grid(v,'GitHub account|Profile name|Last refresh|Access')
-        self.accounts.setMaximumHeight(130)
-        row(v,button('Connect GitHub',self.connect_account,True),button('View profile',lambda:webbrowser.open('https://github.com/'+self.selected(self.accounts))),button('Disconnect',self.disconnect),None)
+        self.accounts.setMaximumHeight(124)
+        self.accounts.setMinimumHeight(80)
+        ui.bind(self.accounts,(profile,1),(disconnect,1))
+        self.accounts.setToolTip('Access tokens are stored in Windows Credential Manager.')
+        paths=ui.card(v)
         self.default=QLineEdit(self.cfg.get('default',''))
-        self.default.setPlaceholderText('Default download root')
-        row(v,self.default,button('Browse',self.choose_default))
+        self.default.setPlaceholderText('Choose a folder when downloading')
+        row(paths,label('Default download folder','body'),self.default,button('Browse',self.choose_default))
+        prefs=QHBoxLayout()
+        prefs.setSpacing(14)
+        v.addLayout(prefs)
         self.flags={}
-        for key,title,default in [('startup','Start in tray at Windows sign-in',False),('notify','Show queue notifications',True),
-            ('reports','Maintain reports automatically',True),('notify_only','Scheduled sync checks for updates and waits for manual approval',False),('dark','Dark theme',False),('push','Enable confirmed pushes to GitHub',False)]:
-            box=QCheckBox(title)
-            box.setChecked(self.cfg.get(key,default))
-            self.flags[key]=box
-            v.addWidget(box)
-        row(v,button('Save settings',self.save,True),button('Quit Branchport',self.quit),None)
+        for title,symbol,options in [
+            ('Application',9,[('startup','Start in tray at Windows sign-in',False),('notify','Show notifications',True),('dark','Dark theme',False)]),
+            ('Repositories',1,[('reports','Update reports automatically',True),('notify_only','Ask before applying scheduled updates',False),('push','Allow pushes with confirmation',False)])]:
+            panel=ui.card(prefs,title,symbol)
+            for key,text,default in options:
+                box=ui.Toggle(text)
+                box.setChecked(self.cfg.get(key,default))
+                self.flags[key]=box
+                panel.addWidget(box)
+        prefs.setStretch(0,1)
+        prefs.setStretch(1,1)
+        row(v,label('Branchport   ·   1.4.0','muted'),None,button('Quit Branchport',self.quit))
         v.addStretch()
+
+    def filter_events(self,*args):
+        term=self.event_search.text().casefold().strip()
+        count=0
+        for i in range(self.events.rowCount()):
+            values=[self.events.item(i,j).text() for j in range(5)]
+            match=(not self.event_kind.currentIndex() or self.event_kind.currentText()==values[1]) and (
+                not self.event_state.currentIndex() or self.event_state.currentText()==values[3]) and term in ' '.join(values).casefold()
+            self.events.setRowHidden(i,not match)
+            count+=int(match)
+        self.event_count.setText(f'{count} of {self.events.rowCount()} recent events')
+        self.events.empty='No matching events' if not count and self.events.rowCount() else 'No activity yet.'
+        self.events.no_matches=not count
+        self.events.viewport().update()
+
+    def filter_destinations(self,*args):
+        term=self.dest_search.text().casefold().strip()
+        visible=0
+        for i in range(self.dest.rowCount()):
+            match=any(term in self.dest.item(i,j).text().casefold() for j in range(5))
+            self.dest.setRowHidden(i,not match)
+            visible+=int(match)
+        self.dest.no_matches=not visible
+        self.dest.empty='No matching copies' if self.dest.rowCount() else 'Download a repository to manage its local copies.'
+        self.dest.viewport().update()
+        self.dest.itemSelectionChanged.emit()
 
     def theme(self):
         light=not self.cfg.get('dark',False)
@@ -373,7 +480,14 @@ class Window(QMainWindow,Explorer):
         QHeaderView::section {{background:{alt};color:{muted};border:none;padding:7px;text-align:left}}
         QTableWidget::item {{padding-left:6px;border-bottom:1px solid {line}}}
         QProgressBar {{background:{alt};color:{ink};border-radius:4px;text-align:center}}
-        QProgressBar::chunk {{background:{selected};border-radius:4px}}
+        QProgressBar::chunk {{background:#4778DB;border-radius:4px}}
+        QLabel#body {{font-weight:500}}
+        QFrame#card {{border-radius:10px}}
+        QFrame#card QLabel {{background:transparent}}
+        QCheckBox {{spacing:8px;min-height:22px}}
+        QCheckBox::indicator {{width:16px;height:16px}}
+        QLineEdit,QSpinBox,FilterBox {{min-height:19px}}
+        QTableWidget {{outline:none}}
         QMenu::item {{padding:7px 22px}}
         ''')
     def render(self):
@@ -429,16 +543,18 @@ class Window(QMainWindow,Explorer):
         events=[(i,*x) for i,x in enumerate(db.history())]
         self.events.fill(events)
         self.recent.fill(events[:12])
-        good=[d for d in ds if d['status']=='Synced']
-        bad=[d for d in ds if d['status'] in ('Review','Error','Offline')]
-        unique=lambda items:len({d['repo'] for d in items})
-        for l,n in zip(self.metrics,[len(rs),unique([d for d in ds if d.get('first')]),sum(not d.get('first') for d in ds),
-                unique(good),unique(bad),len(ds),len(drives),round(sum(b['size'] for b in bs)/1048576,2)]):
-            l.setText(str(n))
-        self.health.setRange(0,max(1,len(ds)))
-        self.health.setValue(len(good))
-        self.health.setFormat('Synchronized copies    %v / %m' if ds else 'No destinations configured')
-        self.summary.setText('Estimated repository storage   '+str(round(sum(rs[d['repo']]['size'] for d in ds if d.get('first'))/1024,1))+' MiB   ·   GitHub sizes' if rs else 'Explore public projects or connect a GitHub account to get started.')
+        for combo,field,title in [(self.event_kind,2,'All tasks'),(self.event_state,4,'All results')]:
+            old=combo.currentText()
+            combo.blockSignals(True)
+            combo.clear()
+            combo.addItems([title,*sorted({event[field] for event in events})])
+            combo.setCurrentText(old)
+            combo.blockSignals(False)
+        self.filter_events()
+        self.filter_destinations()
+        self.drive_summary.setText(f'{len(drives)} online   ·   {len(disks)-len(drives)} offline')
+        self.overview.render(rs,ds,bs,drives)
+
     def filter(self,*args):
         g=self.repos
         term=self.search.text().casefold()
@@ -454,8 +570,10 @@ class Window(QMainWindow,Explorer):
         self.selection_changed()
 
     def page_actions(self,index):
-        for w in [self.pauser,self.sync_all]:w.setVisible(index!=1)
-        for w in [self.library_count,self.import_button,self.download_button]:w.setVisible(index==1)
+        for w in [self.pauser,self.sync_all]:w.setVisible(index in (0,3))
+        for key,action in self.page_buttons.items():action.setVisible(index==key)
+        self.import_button.setVisible(index in (1,2))
+        for w in [self.library_count,self.download_button]:w.setVisible(index==1)
 
     def repo_menu(self,pos):
         index=self.repos.indexAt(pos)
@@ -482,6 +600,7 @@ class Window(QMainWindow,Explorer):
 
     def progress(self,title,n,total):
         self.status.setText(title[:75])
+        self.bar.setVisible(bool(total))
         self.bar.setRange(0,max(total,1))
         self.bar.setValue(n if total else 1)
         if not total and self.cfg.get('notify',True) and not self.isVisible():

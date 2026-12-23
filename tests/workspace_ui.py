@@ -1,0 +1,52 @@
+"""Exercise all workspace views and filters without network or real account data."""
+import sys,tempfile
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
+from app import QApplication,Window,Store,QFontDatabase
+app=QApplication([])
+app.setStyle('Fusion')
+QFontDatabase.addApplicationFont(str(Path(__file__).resolve().parents[1]/'src/fonts/Inter.ttf'))
+with tempfile.TemporaryDirectory(dir='.') as tmp:
+    db=Store(tmp)
+    db.save('config',dict(id=1,paused=True,reports=False))
+    w=Window(db)
+    try:
+        assert w.stack.count()==10
+        for i in range(10):
+            w.nav.setCurrentRow(i)
+            assert not w.grab().isNull()
+        for i in range(10):
+            db.save('repo',dict(id=i,name=f'example/sample{i}',owner='example',visibility='public',
+                language='Python' if i<5 else 'Ruby',accounts=[],size=1024,updated='2026-01-01',default='main',description=''))
+        db.save('dest',dict(id='a',repo=1,path='X:/test',volume='test',status='Offline',first='2026-01-01'))
+        db.log('Sync','example/sample1','Failed','Offline')
+        db.log('Catalog','example/sample2','New','')
+        w.render()
+        assert w.overview.tiles[0][0].text()=='10'
+        assert w.overview.tiles[1][0].text()=='1'
+        assert sum(n for _,n in w.overview.bar.parts)==10
+        w.dest_search.setText('absent')
+        assert w.dest.isRowHidden(0)
+        w.dest_search.clear()
+        assert not w.dest.isRowHidden(0)
+        w.event_state.setCurrentText('Failed')
+        assert w.event_count.text().startswith('1 of 2')
+        w.event_search.setText('sample2')
+        assert w.event_count.text().startswith('0 of 2')
+        w.event_search.clear()
+        for dark in (True,False):
+            w.flags['dark'].setChecked(dark)
+            w.save()
+            for size in [(1080,700),(1318,820)]:
+                w.resize(*size)
+                for i in range(10):
+                    w.nav.setCurrentRow(i)
+                    assert not w.grab().isNull()
+                    assert w.stack.currentIndex()==i
+                    assert w.sync_all.isHidden()==(i not in (0,3))
+                    assert all(action.isHidden()==(key!=i) for key,action in w.page_buttons.items())
+        print('PASS ten pages, light/dark, two sizes, dashboard values and filters')
+    finally:
+        w.worker.stop=True
+        w.worker.thread.join()
+        db.db.close()
