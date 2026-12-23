@@ -76,8 +76,8 @@ class Manager(QObject):
                 self.done.emit((m,package,None))
             except Exception as e:
                 self.done.emit((None,None,str(e) or type(e).__name__))
-        self.thread=threading.Thread(target=run,daemon=True)
-        self.thread.start()
+        self.download_thread=threading.Thread(target=run,daemon=True)
+        self.download_thread.start()
 
     def advance(self,n,total,speed):
         self.percent=int(100*n/total)

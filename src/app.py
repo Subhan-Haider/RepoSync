@@ -1039,7 +1039,7 @@ if __name__=='__main__':
     def error(t,e,tb):
         if smoke:
             import traceback
-            (root/'error.txt').write_text(traceback.format_exc()+'\n'+str(e))
+            (root/'error.txt').write_text(''.join(traceback.format_exception(t,e,tb))+'\n'+str(e))
             os._exit(2)
         QMessageBox.warning(None,'Branchport',str(e))
     sys.excepthook=error
@@ -1082,8 +1082,8 @@ if __name__=='__main__':
     w.worker.stop=True
     w.worker.thread.join()
     w.updates.stop.set()
-    if hasattr(w.updates,'thread'):
-        w.updates.thread.join()
+    if hasattr(w.updates,'download_thread'):
+        w.updates.download_thread.join()
     try:
         w.updates.handoff()
     except Exception as exc:

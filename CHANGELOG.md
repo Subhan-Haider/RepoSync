@@ -1,7 +1,8 @@
 # Branchport release notes
 
-## 1.8.2 — Automatic software updates
+## 1.8.3 — Automatic software updates
 
+- Shutdown fix — Safely exit when no update check has started.
 - Packaging fix — Include the native signature verification dependency in the Windows bundle.
 
 - New features — Discover and download signed Windows releases in the background. Choose Stable or Beta in Settings → Software Updates.
