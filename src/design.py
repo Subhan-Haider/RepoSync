@@ -54,7 +54,8 @@ def apply(window,light):
         QPushButton:has-menu {{padding-right:22px}}
         QMenu {{padding:5px;border:1px solid {line}}}
         QMenu::item {{padding:7px 22px 7px 28px}}
-        FilterBox::drop-down {{border:0;width:22px}}
+        FilterBox::drop-down {{border:0;width:22px;background:transparent}}
+        FilterBox::down-arrow {{image:none;width:0px;height:0px}}
         FilterBox {{padding-right:20px}}
         QPushButton:focus,QTableWidget:focus,QAbstractSpinBox:focus,QLineEdit:focus,QComboBox:focus {{border-color:{ACCENT}}}
         QListWidget {{outline:0}}

@@ -1,5 +1,9 @@
 # Branchport release notes
 
+## 1.7.3 — Publishing controls
+
+- Style the publishing branch selector and show a clear empty state.
+
 ## 1.7.2 — GitHub account controls
 
 - Hide Connect GitHub when an account is connected. Use Quick search to connect another account.

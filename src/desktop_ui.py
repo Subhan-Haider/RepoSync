@@ -270,7 +270,9 @@ class DesktopUI:
         layout=QVBoxLayout(dlg)
         layout.setContentsMargins(20,20,20,20)
         layout.addWidget(ui.caption('Publish a local branch','section'))
-        choices=QComboBox()
+        choices=library.FilterBox()
+        choices.setAccessibleName('Local branch to publish')
+        choices.setMinimumHeight(36)
         layout.addWidget(choices)
         chosen=self.sync.ids()
         for d in self.db.rows('dest'):
@@ -279,8 +281,12 @@ class DesktopUI:
                 choices.addItem(r['name']+'  /  '+d.get('branch','')+'    '+d['path'],d['id'])
                 if d['id'] in chosen:
                     choices.setCurrentIndex(choices.count()-1)
-        hint='Review committed changes before pushing. GitHub enforces write access.'
         if not choices.count():
+            choices.addItem('No local branches available')
+            choices.setEnabled(False)
+        available=choices.isEnabled()
+        hint='Review committed changes before pushing. GitHub enforces write access.'
+        if not available:
             hint='Download a connected repository first. Imported projects are read-only.'
         elif not self.cfg.get('push'):
             hint='To publish, enable confirmed pushes in Settings. Review is still available.'
@@ -296,9 +302,9 @@ class DesktopUI:
                 self.push()
             else:
                 self.inspect(self.sync,'Review')
-        control(row,'Review changes',lambda:go(False)).setEnabled(bool(choices.count()))
+        control(row,'Review changes',lambda:go(False)).setEnabled(available)
         control(row,'GitHub Releases',lambda:webbrowser.open('https://github.com/'+self.db.get('repo',
-            self.db.get('dest',choices.currentData())['repo'])['name']+'/releases')).setEnabled(bool(choices.count()))
+            self.db.get('dest',choices.currentData())['repo'])['name']+'/releases')).setEnabled(available)
         row.addStretch()
-        control(row,'Push branch…',lambda:go(True),True).setEnabled(bool(choices.count() and self.cfg.get('push')))
+        control(row,'Push branch…',lambda:go(True),True).setEnabled(available and bool(self.cfg.get('push')))
         dlg.exec()

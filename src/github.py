@@ -79,7 +79,7 @@ def refresh(db,account):
     profile.update(last=now(),count=len(found),error='')
     db.save('account',profile)
 
-VERSION='1.7.2'
+VERSION='1.7.3'
 
 def check_version(db,account,inbox):
     # Only use a device account which can already see the private release project.

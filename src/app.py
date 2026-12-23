@@ -463,7 +463,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         prefs.setStretch(0,1)
         prefs.setStretch(1,1)
         self.tray_update()
-        row(v,label('Branchport   ·   1.7.2','muted'),None,button('Quit Branchport',self.quit))
+        row(v,label('Branchport   ·   1.7.3','muted'),None,button('Quit Branchport',self.quit))
         v.addStretch()
 
     def configure_background(self):

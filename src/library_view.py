@@ -115,7 +115,7 @@ class FilterBox(QComboBox):
         super().paintEvent(event)
         p=QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(QPen(QColor('#8793a4'),1.5))
+        p.setPen(QPen(self.palette().text().color() if self.isEnabled() else self.palette().placeholderText().color(),1.5))
         x,y=self.width()-15,self.height()//2
         p.drawLine(x-4,y-2,x,y+2)
         p.drawLine(x,y+2,x+4,y-2)
