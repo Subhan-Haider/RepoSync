@@ -1,5 +1,9 @@
 # Branchport release notes
 
+## 1.7.1 — Control polish
+
+- Fix clipped spin and time controls across settings and scheduling dialogs.
+
 ## 1.7.0 — Desktop workspace and notifications
 
 - Add a searchable notification center, Windows toasts, quiet hours and event preferences.

@@ -1,3 +1,4 @@
+from pathlib import Path
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QPalette,QColor,QPainter
 import library_view as library
@@ -14,6 +15,8 @@ def skeleton(view):
     p.end()
 
 def apply(window,light):
+        icons=(Path(__file__).resolve().parent / "icons").as_posix()
+        mode="light" if light else "dark"
         bg,rail,card,ink,muted,line,alt=('#FFFFFF','#F7F8FA','#FFFFFF','#202124',MUTED,'#E1E5EB','#FAFAFA') if light else ('#10131b','#151925','#1b2030','#edf1ff','#a0adc7','#2b3348','#1d2435')
         selected='#EAF0FD' if light else '#253857'
         emphasis='#315DAE' if light else '#B1CDFF'
@@ -76,6 +79,15 @@ def apply(window,light):
         QFrame#rail QListWidget {{border:0;padding:0}}
         QFrame#metrics {{background:{alt};border-radius:{RADIUS}px}}
         QFrame#metrics QWidget {{background:transparent}}
+        QAbstractSpinBox {{padding:5px 25px 5px 8px;min-height:20px}}
+        QAbstractSpinBox::up-button,QAbstractSpinBox::down-button {{
+          subcontrol-origin:border; width:21px; border:0; background:{alt};
+        }}
+        QAbstractSpinBox::up-button {{subcontrol-position:top right;border-top-right-radius:5px}}
+        QAbstractSpinBox::down-button {{subcontrol-position:bottom right;border-bottom-right-radius:5px}}
+        QAbstractSpinBox::up-button:hover,QAbstractSpinBox::down-button:hover {{background:{selected}}}
+        QAbstractSpinBox::up-arrow {{image:url("{icons}/up-{mode}.svg");width:14px;height:14px}}
+        QAbstractSpinBox::down-arrow {{image:url("{icons}/down-{mode}.svg");width:14px;height:14px}}
         QTimeEdit {{min-height:20px}}
         QDialog QPushButton:default {{border-color:{emphasis}}}
         ''')
