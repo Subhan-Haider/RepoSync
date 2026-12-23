@@ -1,11 +1,22 @@
-# Branchport 1.0.0
+# Branchport 1.1.0
 
-Windows x64 desktop repository manager. Local build for evaluation. No AI features. See [verification and gaps](TESTS.md) before using with important repositories.
+Windows x64 desktop repository manager for public projects and authorized accounts. No AI features. See [verification and gaps](TESTS.md) before using with important repositories.
+
+## Explore public projects without signing in
+
+- Open **Explore GitHub** and search by repository name, language or topic. Set minimum stars, filter by recent pushes and order by stars, forks or updates. GitHub returns 25 results per page here, with a maximum of 1,000 searchable matches. Narrow the query if necessary. The app respects anonymous API limits and displays a retry time.
+- Select results with Ctrl or Shift and choose **Add to library** or **Download selected**. Alternatively, **Import Repository** accepts a canonical HTTPS GitHub repository URL with or without the .git suffix. Check the owner, license and source before downloading. Private projects require account authorization.
+- **Repositories** groups projects by personal ownership, organization, public import, favorite, first download in the last 30 days and archive status. Groups can overlap. Favorite and Archive toggle local flags. Archiving does not change GitHub or stop syncing. A project marked archived by GitHub remains in Archived Projects.
+- Source distinguishes forks and originals. Public imports always use anonymous read-only access, including when importing a project already in the library. Adding an existing project this way disables Branchport pushes for that entry. No imported code is copied to your GitHub account. Each upstream license governs that project's reuse.
+- Use **Destinations → Branches**, then **Switch branch** with a remote branch name without the origin/ prefix. Subsequent syncs follow the selected branch. Use **Synchronization → Check updates**, then **Review changes** to compare commits and file statistics before choosing **Sync selected**. In Settings, enable scheduled checks with manual approval to receive notifications before applying updates. Enable an interval under Synchronization for background checks.
+- Public copies use the same backup and inventory rules as account copies. Use a new import for a renamed public URL. Anonymous Git disables global and system Git configuration, including custom credential helpers. Large File Storage and submodule content require separate handling.
+
+The default light theme uses bundled [Inter](src/fonts/OFL.txt). Select Dark theme and save in Settings to switch.
 
 ## Installation
 
 1. Run **dist\Branchport-Setup.exe**. This is an unsigned local build. The per-user installer targets %LOCALAPPDATA%\Programs\Branchport and registers Desktop and Start Menu shortcuts. It requires .NET Framework 4.8 and Git for Windows x64 with Git Credential Manager in a standard installation folder. If Git is missing, Setup offers to run winget with consent. Python and Qt are packaged. Git is a separate prerequisite.
-2. Open **Connect GitHub**, type your GitHub username and complete Git Credential Manager's browser sign-in. Check the permissions GitHub displays. Organization policies and SSO can restrict access. Use **Repositories → Refresh GitHub** after authorizing additional repositories.
+2. For account access, open **Connect GitHub**, type your GitHub username and complete Git Credential Manager's browser sign-in. Check the permissions GitHub displays. Organization policies and SSO can restrict access. Use **Repositories → Refresh GitHub** after authorizing additional repositories.
 3. Select rows with Ctrl or Shift, or filter and select all. Choose **Download selected** and a root such as D:\Projects. Each destination is rooted at owner\repository. Repeat for other drives. Existing folders are skipped. Use **Destinations** to manage copies or inspect Git data.
 4. **Synchronization** starts in manual mode. Set the interval and apply it to enable polling. Times are measured from job completion. **Pause** holds the queue after the current operation. Account refresh runs at most once every five minutes during automatic polling. Background work requires a signed-in Windows session. Minimize and close hide the window. Use the tray menu to exit.
 5. If a copy needs review, select it under **Synchronization** and use **Review changes**. Inspect files, commit or move edits, and reconcile divergent branches in your Git tool. Select the default branch before retrying. Default sync fetches and fast-forwards only. Push is opt-in in Settings and requires confirmation for each operation.
@@ -33,11 +44,14 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 python src/app.py
 python tests/catalog.py
+python tests/public_ui.py
 python tests/integration.py
 python tests/worker_test.py
 python src/app.py --smoke
 .\scripts\build.ps1
 ~~~
+
+Optional network check: run `python tests/public_live.py` to search for and clone the public octocat/Hello-World example in a temporary folder. No pushes are attempted.
 
 The build replaces generated files under dist\Branchport. Keep portable user data elsewhere before rebuilding. Source modules are under src. app.py contains Qt views and actions, worker.py the queue and schedules, github.py the account catalog, sync.py Git safeguards, core.py storage and Windows helpers, backup.py bundle operations and reports.py import/export. scripts\Setup.cs contains the installer. The build uses PyInstaller in directory mode and embeds the compressed distribution into Setup.
 

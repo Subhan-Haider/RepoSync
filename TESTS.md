@@ -2,6 +2,10 @@
 
 ## Passed on this Windows machine
 
+- Version 1.1.0 live anonymous checks used GitHub search, URL lookup, a full clone of octocat/Hello-World, original origin verification and switching to octocat-patch-1 and back. A separate live query returned 25 results using Python, the developer-tools topic and minimum stars.
+- Offline Qt regression checks exercised search results, library import without an account, category filters, favorites, public CSV and Excel entries, invalid URL rejection, private access rejection and the import push guard. A two-copy local test detected one new commit without merging, then applied it to both copies.
+- The 1.1.0 desktop has ten pages. The previous nine-page smoke run below describes the original release.
+
 - Real local Git repositories in temporary folders. Two destination clones, incremental fetch and fast-forward, dirty file protection, unpublished commits, diverged histories, wrong branch, Git bundle creation, restore to a separate folder, corrupted bundle rejection, CSV and XLSX export and re-import. Git's shell required execution outside the restricted sandbox.
 - Background worker with real local Git, controlled volume inventory and a local origin. Pause, duplicate suppression, scheduled backup, simulated disconnection, reconnection and automatic pull passed.
 - Live Windows volume enumeration detected the C drive. No removable device was present.
