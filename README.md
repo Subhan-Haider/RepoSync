@@ -1,4 +1,14 @@
-# Branchport 1.5.0
+# Branchport 1.6.0
+
+## Background & Startup
+
+Open **Settings > Application > Background & Startup**. Run in background and Close to system tray are on by default. Windows startup, minimized manual launches, crash recovery and power restrictions are opt-in. Start with Windows registers a silent launch at sign-in for the current user. Portable mode keeps its own library and needs a stable path. Only one v1.6 or newer instance runs per Windows account. Opening it again reveals the running window.
+
+The tray worker runs during a signed-in session, including while locked. It uses the account's Windows credentials without elevation. It stops at sign-out or Exit Application. There is no machine service. Closing to tray keeps the worker alive. Turning off background operation or close-to-tray makes Close exit. Pause and Exit allow current operations to finish. An optional helper watches the process and restarts it hidden after an abnormal exit following at least 20 seconds of uptime, to avoid crash loops. Disabling Resume after sleep pauses the queue on Windows resume until you select Resume.
+
+Use the tray menu to check GitHub, sync all copies, pause or resume, view active transfers, notifications and settings, or exit. Its indicator shows idle (green), syncing (blue), paused or restricted (amber), offline (gray) or error (red). Inspect Activity history for details. SQLite saves pending refreshes, syncs, checks and backups. Interrupted clones retry in a new staging folder. They do not resume byte offsets. Interrupted hidden staging folders may need manual cleanup after a crash. Branchport never replays a push or restore at startup.
+
+Windows reports connection availability, cost and power roughly every five seconds. Battery restrictions hold the queue. Offline and metered restrictions defer network jobs while local backups can proceed. Policies apply between jobs. Configure schedules under Synchronization and Backup & recovery. Git operations can share a Windows job CPU cap and a 1–6 transfer concurrency limit. The optional KiB/s limit paces encrypted GitHub Git traffic through a temporary loopback tunnel, without decrypting TLS. Leave speed unlimited on networks requiring an upstream proxy. API queries and non-Git traffic are outside this limit.
 
 ## Automatically Download New Repositories
 
@@ -48,13 +58,13 @@ The default light theme uses bundled [Inter](src/fonts/OFL.txt). Select Dark the
 1. Run **dist\Branchport-Setup.exe**. This is an unsigned local build. The per-user installer targets %LOCALAPPDATA%\Programs\Branchport and registers Desktop and Start Menu shortcuts. It requires .NET Framework 4.8 and Git for Windows x64 with Git Credential Manager in a standard installation folder. If Git is missing, Setup offers to run winget with consent. Python and Qt are packaged. Git is a separate prerequisite.
 2. Follow Account setup above or browse public projects anonymously. Use **Repositories → Refresh GitHub** after authorizing additional repositories.
 3. Select rows with Ctrl or Shift, or filter and select all. Choose **Download selected** and a root such as D:\Projects. Each destination is rooted at owner\repository. Repeat for other drives. Existing folders are skipped. Use **Destinations** to manage copies or inspect Git data.
-4. **Synchronization** starts in manual mode. Set the interval and apply it to enable polling. Times are measured from job completion. **Pause** holds the queue after the current operation. Account refresh runs at most once every five minutes during automatic polling. Background work requires a signed-in Windows session. Minimize and close hide the window. Use the tray menu to exit.
+4. **Synchronization** starts in manual mode. Set the interval and apply it to enable polling. Times are measured from job completion. **Pause** holds the queue after the current operation. Scheduled sync refreshes accounts at most every five minutes unless automatic discovery is configured more frequently. Background work requires a signed-in Windows session. By default, minimize and close hide the window. Use the tray menu to exit.
 5. If a copy needs review, select it under **Synchronization** and use **Review changes**. Inspect files, commit or move edits, and reconcile divergent branches in your Git tool. Select the default branch before retrying. Default sync fetches and fast-forwards only. Push is opt-in in Settings and requires confirmation for each operation.
 6. **Backup & recovery** accepts multiple roots. Choose a folder outside all working copies. Run **Back up all** after downloading or choose an interval in hours. Zero keeps all versions. Positive limits expire older verified bundles per destination and backup root after successful backup. Verify regularly. Compare shows Git reference differences. Restore clones to a new Restored-ID folder with the local bundle as its origin. Review it before reconnecting to GitHub.
 7. **Reports & exports** writes seven inventory and history files to %LOCALAPPDATA%\Branchport\Reports. Export a copy to a safe drive, especially backup-manifest.json. After reinstalling, recover a trusted manifest, reconnect GitHub, then review drive mappings. CSV and XLSX imports merge tags, category and unused owner/repository paths by known ID. They cannot restore a Git database.
 8. Exit from the tray before installing a newer build over this version. Uninstall via Windows Installed apps. Keep personal files outside the program directory. The SQLite database, reports, backup roots, repositories and shared Git credentials survive uninstall. Disconnecting stops this app using an account. Revoke OAuth in GitHub or remove shared credentials separately if needed.
 
-For portable use, copy the entire **dist\v1.5.0\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
+For portable use, copy the entire **dist\v1.6.0\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Disable startup before moving a portable folder. Windows credentials remain machine-specific.
 
 ## Data protection
 
@@ -81,6 +91,7 @@ python tests/workspace_ui.py
 python tests/integration.py
 python tests/worker_test.py
 python tests/automatic_test.py
+python tests/background_test.py
 python src/app.py --smoke
 .\scripts\build.ps1
 ~~~

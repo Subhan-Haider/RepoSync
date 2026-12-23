@@ -56,6 +56,7 @@ class Explorer:
         ui.bind(self.found,(add,0),(download,0),(open_link,1))
 
     def notify_update(self,text):
+        self.db.log('Notification','Repository','Update',text)
         self.status.setText(text)
         if self.cfg.get('notify',True):
             self.tray.showMessage('Branchport',text)

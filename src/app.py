@@ -1,3 +1,5 @@
+import background
+from background_ui import BackgroundSettings
 from auto_settings import DownloadSettings,TITLE
 import automatic
 import sys,os,winreg,difflib,shutil,webbrowser
@@ -117,10 +119,24 @@ class Window(QMainWindow,Explorer):
         self.setWindowIcon(QIcon(pix))
         self.tray=QSystemTrayIcon(self.windowIcon(),self)
         self.menu=QMenu()
-        self.menu.addAction('Open Branchport',self.reveal)
-        self.menu.addAction('Sync all',self.all)
-        self.menu.addAction('Pause / resume',self.pause)
-        self.menu.addAction('Quit',self.quit)
+        self.guard=None
+        self.tray_state=''
+        self.menu.addAction('Open Application',self.reveal)
+        self.menu.addSeparator()
+        self.menu.addAction('Sync All Repositories',self.all)
+        self.menu.addAction('Check for New Repositories',self.check_new)
+        self.pause_action=self.menu.addAction('Pause Automatic Sync',self.pause)
+        self.resume_action=self.menu.addAction('Resume Automatic Sync',self.pause)
+        self.menu.addSeparator()
+        self.menu.addAction('View Active Downloads',self.view_jobs)
+        self.menu.addAction('View Notifications',self.view_notifications)
+        self.menu.addAction('Settings',lambda:self.open_page(9))
+        self.menu.addSeparator()
+        self.menu.addAction('Exit Application',self.quit)
+        self.menu.aboutToShow.connect(self.tray_update)
+        self.tray_timer=QTimer(self)
+        self.tray_timer.timeout.connect(self.tray_update)
+        self.tray_timer.start(1500)
         self.tray.setContextMenu(self.menu)
         self.tray.activated.connect(lambda reason:self.reveal() if reason==QSystemTrayIcon.Trigger else None)
         self.tray.show()
@@ -155,7 +171,7 @@ class Window(QMainWindow,Explorer):
         self.sign_out=button('Log out',lambda:self.disconnect(self.account.account_id))
         rail.addWidget(self.sign_in)
         rail.addWidget(self.sign_out)
-        rail.addWidget(label('   Branchport   ·   1.5.0','muted'))
+        rail.addWidget(label('   Branchport   ·   1.6.0','muted'))
         body=QVBoxLayout()
         body.setContentsMargins(24,25,30,18)
         body.setSpacing(16)
@@ -397,9 +413,13 @@ class Window(QMainWindow,Explorer):
         v.addLayout(prefs)
         self.flags={}
         for title,symbol,options in [
-            ('Application',9,[('startup','Start in tray at Windows sign-in',False),('notify','Show notifications',True),('dark','Dark theme',False)]),
+            ('Application',9,[('dark','Dark theme',False)]),
             ('Repositories',1,[('reports','Update reports automatically',True),('notify_only','Ask before applying scheduled updates',False),('push','Allow pushes with confirmation',False)])]:
             panel=ui.card(prefs,title,symbol)
+            if title=='Application':
+                panel.addWidget(button('Background && Startup',self.configure_background))
+                self.background_state=label('','muted')
+                panel.addWidget(self.background_state)
             for key,text,default in options:
                 box=ui.Toggle(text)
                 box.setChecked(self.cfg.get(key,default))
@@ -407,8 +427,113 @@ class Window(QMainWindow,Explorer):
                 panel.addWidget(box)
         prefs.setStretch(0,1)
         prefs.setStretch(1,1)
-        row(v,label('Branchport   ·   1.5.0','muted'),None,button('Quit Branchport',self.quit))
+        self.tray_update()
+        row(v,label('Branchport   ·   1.6.0','muted'),None,button('Quit Branchport',self.quit))
         v.addStretch()
+
+    def configure_background(self):
+        dialog=BackgroundSettings(self)
+        if dialog.exec():
+            changes=dialog.values()
+            if changes['startup'] or self.cfg.get('startup'):
+                background.startup(changes['startup'])
+            self.guard=background.supervise(self.guard,changes['recover'])
+            self.cfg.update(changes)
+            self.db.save('config',self.cfg)
+            self.worker.wake.set()
+            self.tray_update()
+            self.status.setText('Background settings saved')
+
+    def check_new(self):
+        if not self.db.rows('account'):
+            self.open_page(9)
+        else:
+            self.refresh()
+
+    def open_page(self,index):
+        self.nav.setCurrentRow(index)
+        self.reveal()
+
+    def view_notifications(self):
+        self.reveal()
+        dialog=QDialog(self)
+        dialog.setWindowTitle('Notifications')
+        dialog.resize(760,380)
+        layout=QVBoxLayout(dialog)
+        grid=self.grid(layout,'Time|Result|Details')
+        grid.empty='No recent notifications.'
+        grid.fill([(i,t,state,name+'  '+detail) for i,(t,kind,name,state,detail) in enumerate(self.db.history())
+                   if kind in ('Notification','Background') or state in ('Failed','Retry')])
+        dialog.exec()
+        dialog.deleteLater()
+
+    def view_jobs(self):
+        self.reveal()
+        dialog=QDialog(self)
+        dialog.setWindowTitle('Active downloads')
+        dialog.resize(740,360)
+        layout=QVBoxLayout(dialog)
+        summary=label('','section')
+        layout.addWidget(summary)
+        grid=self.grid(layout,'Repository|State|Folder')
+        grid.empty='No pending downloads.'
+        def fill():
+            rows=[]
+            for item in self.db.rows('task'):
+                if item['kind']!='Sync':
+                    continue
+                d=self.db.get('dest',item['target'])
+                if not d:
+                    continue
+                name=self.db.get('repo',d['repo'])['name']
+                state='Running' if d['id'] in self.worker.active else 'Retry' if item.get('due') else 'Queued'
+                rows.append((d['id'],name,state,d['path']))
+            for d in self.db.rows('dest'):
+                if d['status'] in ('Offline','Pending') and not d.get('last') and all(x[0]!=d['id'] for x in rows):
+                    rows.append((d['id'],self.db.get('repo',d['repo'])['name'],d['status'],d['path']))
+            grid.fill(rows)
+            summary.setText(f'{len(rows)} transfers  ·  '+self.tray_state)
+        timer=QTimer(dialog)
+        timer.timeout.connect(fill)
+        timer.start(1500)
+        fill()
+        dialog.exec()
+        timer.stop()
+        dialog.deleteLater()
+
+    def tray_update(self):
+        paused=self.worker.paused
+        self.pause_action.setEnabled(not paused)
+        self.resume_action.setEnabled(paused)
+        state=('Paused' if paused else self.worker.hold or ('Synchronizing' if self.worker.pending else
+               'Error' if self.worker.errors else 'Idle'))
+        self.background_state.setText(state+('  ·  Starts with Windows' if self.cfg.get('startup') else ''))
+        if state!=self.tray_state:
+            self.tray_state=state
+            pix=self.windowIcon().pixmap(64,64)
+            paint=QPainter(pix)
+            paint.setRenderHint(QPainter.Antialiasing)
+            paint.setPen(QPen(Qt.white,3))
+            paint.setBrush(QColor({'Idle':'#168466','Synchronizing':'#52BEFF','Offline':'#777F89',
+                                  'Error':'#CF4242'}.get(state,'#EDAB32')))
+            paint.drawEllipse(QPoint(51,51),11,11)
+            paint.end()
+            self.tray.setIcon(QIcon(pix))
+            self.tray.setToolTip('Branchport · '+state)
+        request=getattr(self,'reveal_file',None)
+        if request and request.is_file():
+            request.unlink(missing_ok=True)
+            self.reveal()
+
+    def nativeEvent(self,eventType,message):
+        from ctypes.wintypes import MSG
+        msg=MSG.from_address(int(message))
+        if msg.message==0x218 and msg.wParam in (7,18) and hasattr(self,'worker'):
+            if self.cfg.get('resume',True):
+                self.worker.wake.set()
+            elif not self.worker.paused:
+                self.pause()
+        return super().nativeEvent(eventType,message)
 
     def refresh_download_state(self):
         cfg=automatic.settings(self.db)
@@ -420,6 +545,7 @@ class Window(QMainWindow,Explorer):
             self.status.setText('Automatic download settings saved')
 
     def download_notice(self,text):
+        self.db.log('Notification','Repository','Downloaded',text)
         if self.cfg.get('notify',True):
             self.tray.showMessage('Repository downloaded',text)
 
@@ -623,6 +749,7 @@ class Window(QMainWindow,Explorer):
         self.bar.setRange(0,max(total,1))
         self.bar.setValue(n if total else 1)
         if not total and self.cfg.get('notify',True) and not self.isVisible():
+            self.db.log('Notification','Queue','Finished',title)
             self.tray.showMessage('Branchport',title+'. Check Activity history for results.')
     def show_text(self,title,text):
         dialog=QDialog(self)
@@ -680,6 +807,8 @@ class Window(QMainWindow,Explorer):
         self.worker.paused=not self.worker.paused
         self.pauser.setText('Resume' if self.worker.paused else 'Pause')
         self.cfg['paused']=self.worker.paused
+        self.db.log('Background','Scheduler','Paused' if self.worker.paused else 'Resumed','User action')
+        self.tray_update()
         self.db.save('config',self.cfg)
     def pick(self):
         return QFileDialog.getExistingDirectory(self,'Choose folder',self.cfg.get('default',''))
@@ -808,14 +937,6 @@ class Window(QMainWindow,Explorer):
         old=self.cfg.get('interval')
         self.cfg.update({k:b.isChecked() for k,b in self.flags.items()})
         self.cfg.update(default=self.default.text(),usb=self.usb.isChecked(),interval=self.interval.value(),keep=self.keep.value(),hours=self.hours.value())
-        if self.cfg['startup'] or self.db.get('config',1,{}).get('startup'):
-            with winreg.CreateKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Run') as key:
-                if self.cfg['startup']:
-                    cmd=[sys.executable]+([] if getattr(sys,'frozen',False) else [__file__])+['--tray']
-                    winreg.SetValueEx(key,'Branchport',0,winreg.REG_SZ,subprocess.list2cmdline(cmd))
-                else:
-                    try:winreg.DeleteValue(key,'Branchport')
-                    except FileNotFoundError:pass
         self.db.save('config',self.cfg)
         if old!=self.cfg['interval'] and self.cfg['interval'] and self.db.rows('account'):self.all()
         self.theme()
@@ -826,16 +947,24 @@ class Window(QMainWindow,Explorer):
         self.activateWindow()
     def closeEvent(self,event):
         event.ignore()
-        self.hide()
+        if self.cfg.get('background',True) and self.cfg.get('close_tray',True) and self.tray.isSystemTrayAvailable():
+            self.hide()
+        else:
+            self.quit()
     def changeEvent(self,e):
         super().changeEvent(e)
-        if e.type()==QEvent.WindowStateChange and self.isMinimized():QTimer.singleShot(0,self.hide)
+        if e.type()==QEvent.WindowStateChange and self.isMinimized() and self.cfg.get("background",True) and self.tray.isSystemTrayAvailable():QTimer.singleShot(0,self.hide)
     def quit(self):
+        self.guard=background.supervise(self.guard,False)
+        self.menu.setEnabled(False)
         self.worker.stop=True
         self.status.setText('Finishing current operation…')
         self.setEnabled(False)
 
 if __name__=='__main__':
+    if '--watch' in sys.argv:
+        background.watch(int(sys.argv[sys.argv.index('--watch')+1]))
+        sys.exit()
     app=QApplication(sys.argv)
     app.setStyle('Fusion')
     QFontDatabase.addApplicationFont(str(Path(__file__).parent/'fonts'/'Inter.ttf'))
@@ -845,10 +974,22 @@ if __name__=='__main__':
     root=Path.cwd()/'smoke-data' if smoke else Path(os.environ['LOCALAPPDATA'])/'Branchport'
     if '--portable' in sys.argv and not smoke:
         root=Path(sys.executable if getattr(sys,'frozen',False) else __file__).resolve().parent/'Data'
+    session=root if smoke else Path(os.environ['LOCALAPPDATA'])/'Branchport'
+    session.mkdir(parents=True,exist_ok=True)
+    request=session/'reveal.request'
+    desktop=QLockFile(str(session/'desktop.lock'))
+    desktop.setStaleLockTime(0)
+    if not desktop.tryLock(100):
+        if '--tray' not in sys.argv:
+            request.touch()
+        sys.exit()
+    request.unlink(missing_ok=True)
     db=Store(root)
     lock=QLockFile(str(root/'app.lock'))
+    lock.setStaleLockTime(0)
     if not lock.tryLock(100):
-        QMessageBox.information(None,'Branchport','Already running. Open Branchport from the system tray.')
+        if '--tray' not in sys.argv:
+            QMessageBox.information(None,'Branchport','This library is open in another version. Exit it from the tray first.')
         sys.exit()
     def error(t,e,tb):
         if smoke:
@@ -858,7 +999,15 @@ if __name__=='__main__':
         QMessageBox.warning(None,'Branchport',str(e))
     sys.excepthook=error
     w=Window(db)
-    if '--tray' not in sys.argv and not smoke:w.show()
+    w.reveal_file=request
+    if not smoke:
+        if '--recovered' in sys.argv:
+            db.log('Background','Application','Recovered','Restarted after unexpected exit')
+        w.guard=background.supervise(None,w.cfg.get('recover',False))
+        hidden=w.cfg.get('background',True) and ('--tray' in sys.argv or w.cfg.get('minimized',False))
+        w.winId()
+        if not hidden or not w.tray.isSystemTrayAvailable():
+            w.show()
     if smoke:
         for i in range(10):
             w.nav.setCurrentRow(i)
@@ -869,7 +1018,9 @@ if __name__=='__main__':
         w.worker.add('Export',str(root/'Reports'))
         QTimer.singleShot(2500,w.quit)
     app.exec()
+    background.supervise(w.guard,False)
     w.worker.stop=True
     w.worker.thread.join()
     db.db.close()
     lock.unlock()
+    desktop.unlock()

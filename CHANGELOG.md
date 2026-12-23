@@ -1,5 +1,12 @@
 # Branchport release notes
 
+## 1.6.0 — Background and startup
+
+- Keep scheduled work running in the Windows tray. Manage startup, sleep, crash recovery, power and network settings in Background & Startup.
+- Inspect queued transfers and notifications, pause, resume and exit from the tray.
+- Recover queued syncs, checks, refreshes and backups after a restart. Limit Git CPU, parallel downloads and bandwidth.
+- This per-user worker runs while signed in. Exit older portable builds before upgrading.
+
 ## 1.5.0 — Automatic downloads
 
 - Watch connected accounts for new or newly accessible projects. Choose folders, filters, exclusions and a detection interval in Settings.

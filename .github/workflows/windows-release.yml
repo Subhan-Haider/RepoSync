@@ -51,6 +51,8 @@ jobs:
         run: python tests/worker_test.py
       - name: Test automatic discovery and downloads
         run: python tests/automatic_test.py
+      - name: Test background recovery and resource controls
+        run: python tests/background_test.py
       - name: Package and verify installer
         run: |
           ./scripts/build.ps1
