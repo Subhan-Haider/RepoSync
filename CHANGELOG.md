@@ -1,5 +1,9 @@
 # Branchport release notes
 
+## 1.7.5 — Dark theme
+
+- Apply and remember theme changes immediately. Improve contrast for controls, icons, menus and notification text.
+
 ## 1.7.4 — Sidebar refinement
 
 - Group workspace navigation and tools, improve selection styling and separate account controls.

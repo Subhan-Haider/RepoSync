@@ -36,6 +36,9 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
         w.event_search.clear()
         for dark in (True,False):
             w.flags['dark'].setChecked(dark)
+            app.processEvents()
+            assert db.get('config',1)['dark']==dark
+            assert (w.search.palette().base().color().lightness()<130)==dark
             w.save()
             for size in [(1080,700),(1318,820)]:
                 w.resize(*size)

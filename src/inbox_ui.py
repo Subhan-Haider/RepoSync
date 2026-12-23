@@ -171,7 +171,9 @@ class Center(QDialog):
                     font=item.font()
                     font.setBold(n['unread'])
                     item.setFont(font)
-                    item.setForeground(QColor(COLORS[n['level']]))
+                    colors=({'info':'#91BAFF','success':'#65D7AC','warning':'#FFC076','error':'#FF9191'}
+                            if self.parent().cfg.get('dark') else COLORS)
+                    item.setForeground(QColor(colors[n['level']]))
                 self.table.setItem(row,col,item)
         self.table.blockSignals(False)
         self.selection()

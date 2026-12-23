@@ -244,6 +244,9 @@ class Window(QMainWindow,Explorer,DesktopUI):
             9:button('Save settings',self.save,True)}
         for action in self.page_buttons.values():header.addWidget(action)
         self.setup_desktop(header)
+        self.flags['dark'].toggled.connect(self.change_theme)
+        self.theme_icons=[(collapse,'M3 4h18v16H3z M9 4v16'),(quick,library.SEARCH),
+                          (publishing,'M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5')]
         self.sync_all.setIcon(library.icon(library.REFRESH,'white'))
         self.nav.currentRowChanged.connect(self.page_actions)
         explore=self.stack.widget(9)
@@ -477,7 +480,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         prefs.setStretch(0,1)
         prefs.setStretch(1,1)
         self.tray_update()
-        row(v,label('Branchport   ·   1.7.4','muted'),None,button('Quit Branchport',self.quit))
+        row(v,label('Branchport   ·   1.7.5','muted'),None,button('Quit Branchport',self.quit))
         v.addStretch()
 
     def configure_background(self):
@@ -606,9 +609,19 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.dest.viewport().update()
         self.dest.itemSelectionChanged.emit()
 
+    def change_theme(self,dark):
+        self.cfg['dark']=dark
+        self.db.save('config',self.cfg)
+        self.theme()
+        self.status.setText('Theme saved')
+
     def theme(self):
         light=not self.cfg.get('dark',False)
         design.apply(self,light)
+        from inbox_ui import BELL
+        color='#606B7B' if light else '#BEC9D9'
+        for button,path in self.theme_icons+[(self.bell,BELL)]:
+            button.setIcon(library.icon(path,color))
     def render(self):
         db=self.db
         rs={r['id']:r for r in db.rows('repo')}

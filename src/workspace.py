@@ -74,7 +74,7 @@ class Toggle(QCheckBox):
         p.setPen(self.palette().text().color())
         p.drawText(QRect(0,0,x-6,self.height()),Qt.AlignVCenter|Qt.AlignLeft,self.text())
         p.setPen(QColor('#4778DB') if self.hasFocus() else Qt.NoPen)
-        p.setBrush(QColor('#4778DB') if self.isChecked() else QColor('#a8b3c3'))
+        p.setBrush(QColor('#4778DB') if self.isChecked() else QColor('#677487' if self.palette().window().color().lightness()<130 else '#a8b3c3'))
         p.drawRoundedRect(x,y-10,35,20,10,10)
         p.setPen(Qt.NoPen)
         p.setBrush(Qt.white)

@@ -17,12 +17,14 @@ def skeleton(view):
 def apply(window,light):
         icons=(Path(__file__).resolve().parent / "icons").as_posix()
         mode="light" if light else "dark"
-        bg,rail,card,ink,muted,line,alt=('#FFFFFF','#F7F8FA','#FFFFFF','#202124',MUTED,'#E1E5EB','#FAFAFA') if light else ('#10131b','#151925','#1b2030','#edf1ff','#a0adc7','#2b3348','#1d2435')
+        bg,rail,card,ink,muted,line,alt=('#FFFFFF','#F7F8FA','#FFFFFF','#202124',MUTED,'#E1E5EB','#FAFAFA') if light else ('#121417','#181B20','#20242A','#F0F3F7','#B6C0CE','#39414C','#262B33')
         selected='#EAF0FD' if light else '#253857'
         emphasis='#315DAE' if light else '#B1CDFF'
+        field=card if light else '#191D23'
+        thumb='#B8C2D0' if light else '#606D80'
         app_palette=QApplication.style().standardPalette()
         for role,color in [(QPalette.AlternateBase,alt),(QPalette.PlaceholderText,muted),(QPalette.Window,bg),(QPalette.WindowText,ink),(QPalette.Text,ink),
-                           (QPalette.Base,card),(QPalette.Button,card),(QPalette.ButtonText,ink),
+                           (QPalette.ToolTipBase,card),(QPalette.ToolTipText,ink),(QPalette.Link,emphasis),(QPalette.Base,card),(QPalette.Button,card),(QPalette.ButtonText,ink),
                            (QPalette.Highlight,ACCENT),(QPalette.HighlightedText,'#ffffff')]:
             app_palette.setColor(role,QColor(color))
         QApplication.setPalette(app_palette)
@@ -36,7 +38,7 @@ def apply(window,light):
         QPushButton:disabled {{color:{muted};background:{alt}}}
         QScrollBar:horizontal {{height:10px;background:{alt}}}
         QScrollBar:vertical {{width:10px;background:{alt}}}
-        QScrollBar::handle {{background:{line};border-radius:4px;min-width:25px;min-height:25px}}
+        QScrollBar::handle {{background:{thumb};border-radius:4px;min-width:25px;min-height:25px}}
         QScrollBar::add-line,QScrollBar::sub-line {{width:0;height:0}}
         QLabel#brand,QLabel#section {{font-size:11pt;font-weight:650}}
         QLabel#metric,QLabel#heading {{font-size:15pt;font-weight:650}}
@@ -99,5 +101,11 @@ def apply(window,light):
         QAbstractSpinBox::up-arrow {{image:url("{icons}/up-{mode}.svg");width:14px;height:14px}}
         QAbstractSpinBox::down-arrow {{image:url("{icons}/down-{mode}.svg");width:14px;height:14px}}
         QTimeEdit {{min-height:20px}}
+        QLineEdit,QPlainTextEdit,QAbstractSpinBox,QComboBox {{background:{field};placeholder-text-color:{muted}}}
+        QAbstractSpinBox QLineEdit {{background:transparent;border:none;padding:0}}
+        QComboBox QAbstractItemView {{background:{card};color:{ink};border:1px solid {line};selection-background-color:{selected};selection-color:{emphasis}}}
+        QHeaderView,QTableCornerButton::section {{background:{alt};border:none}}
+        QMenu::separator {{height:1px;background:{line};margin:4px 8px}}
+        QMenu::item:disabled,QAbstractSpinBox:disabled,QComboBox:disabled {{color:{muted};background:{alt}}}
         QDialog QPushButton:default {{border-color:{emphasis}}}
         ''')
