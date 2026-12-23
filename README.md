@@ -1,4 +1,12 @@
-# Branchport 1.1.0
+# Branchport 1.2.0
+
+## Account setup
+
+The owner of Branchport Desktop must enable **Device Flow** in [GitHub App settings](https://github.com/settings/apps) and save it. For fetching repository contents, grant **Contents → Read-only** and keep the required metadata permission. Install the app on the intended account and choose which repositories to expose. Approve pending installation permission changes if applicable. A private registration limits where the app can be installed. No webhook, redirect URI or client secret is required by this desktop flow.
+
+Click **Connect GitHub**. The verification code appears in Branchport and the default browser opens [GitHub device verification](https://github.com/login/device). Copy the code into GitHub, verify the application and approve. Never share a code or enter it for someone else's request. Cancel stops local polling. Retry starts a fresh session. After approval, Settings shows the verified profile and the queue loads repositories available to both the user and the installation. Resume if paused.
+
+The public client ID is in src/device.py. Device tokens are stored as generic credentials scoped to the Windows user. Expiring authorizations require reconnecting via Connect GitHub. No refresh secret is bundled. Git receives temporary HTTPS authorization in its process environment for network operations. Disconnect deletes the Branchport credential. Revoke the authorization on GitHub to invalidate it remotely. Accounts connected in 1.1 can continue using existing Git Credential Manager credentials until reconnected.
 
 Windows x64 desktop repository manager for public projects and authorized accounts. No AI features. See [verification and gaps](TESTS.md) before using with important repositories.
 
@@ -16,7 +24,7 @@ The default light theme uses bundled [Inter](src/fonts/OFL.txt). Select Dark the
 ## Installation
 
 1. Run **dist\Branchport-Setup.exe**. This is an unsigned local build. The per-user installer targets %LOCALAPPDATA%\Programs\Branchport and registers Desktop and Start Menu shortcuts. It requires .NET Framework 4.8 and Git for Windows x64 with Git Credential Manager in a standard installation folder. If Git is missing, Setup offers to run winget with consent. Python and Qt are packaged. Git is a separate prerequisite.
-2. For account access, open **Connect GitHub**, type your GitHub username and complete Git Credential Manager's browser sign-in. Check the permissions GitHub displays. Organization policies and SSO can restrict access. Use **Repositories → Refresh GitHub** after authorizing additional repositories.
+2. Follow Account setup above or browse public projects anonymously. Use **Repositories → Refresh GitHub** after authorizing additional repositories.
 3. Select rows with Ctrl or Shift, or filter and select all. Choose **Download selected** and a root such as D:\Projects. Each destination is rooted at owner\repository. Repeat for other drives. Existing folders are skipped. Use **Destinations** to manage copies or inspect Git data.
 4. **Synchronization** starts in manual mode. Set the interval and apply it to enable polling. Times are measured from job completion. **Pause** holds the queue after the current operation. Account refresh runs at most once every five minutes during automatic polling. Background work requires a signed-in Windows session. Minimize and close hide the window. Use the tray menu to exit.
 5. If a copy needs review, select it under **Synchronization** and use **Review changes**. Inspect files, commit or move edits, and reconcile divergent branches in your Git tool. Select the default branch before retrying. Default sync fetches and fast-forwards only. Push is opt-in in Settings and requires confirmation for each operation.
@@ -34,7 +42,7 @@ The app records ownership under .git\branchport-id and checks origin, volume and
 
 ## Development
 
-Use Windows x64, Python 3.14, Git for Windows and the Windows .NET Framework C# compiler. The Qt desktop toolkit supplies native folder dialogs, Windows tray integration and a desktop event loop. SQLite WAL stores metadata and history. Git runs in a serial worker outside the UI thread. Windows volume GUIDs come from kernel32. Git Credential Manager handles OAuth. The app retrieves credentials transiently for HTTPS API calls and does not store tokens in SQLite.
+Use Windows x64, Python 3.14, Git for Windows and the Windows .NET Framework C# compiler. Qt supplies native dialogs and tray integration. SQLite WAL stores metadata and history. Git and browser sign-in run outside the UI thread. See src/connect.py, src/device.py and src/vault.py for the dialog, device grant and Windows credential handling.
 
 Run from the project root in PowerShell.
 
@@ -44,6 +52,7 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 python src/app.py
 python tests/catalog.py
+python tests/device_flow.py
 python tests/public_ui.py
 python tests/integration.py
 python tests/worker_test.py

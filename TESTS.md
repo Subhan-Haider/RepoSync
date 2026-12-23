@@ -2,6 +2,8 @@
 
 ## Passed on this Windows machine
 
+- 1.2.0 used a disposable random credential to verify native Windows Credential Manager write, read and deletion. Offline tests covered pending requests, slow-down, rate-limit retry, cancellation, denial, expiry, browser target validation, profile verification, installed-repository enumeration, dialog retry and database token exclusion. GitHub returned device_flow_disabled on the live device request. A real user grant and private Git transfer remain unverified.
+
 - Version 1.1.0 live anonymous checks used GitHub search, URL lookup, a full clone of octocat/Hello-World, original origin verification and switching to octocat-patch-1 and back. A separate live query returned 25 results using Python, the developer-tools topic and minimum stars.
 - Offline Qt regression checks exercised search results, library import without an account, category filters, favorites, public CSV and Excel entries, invalid URL rejection, private access rejection and the import push guard. A two-copy local test detected one new commit without merging, then applied it to both copies.
 - The 1.1.0 desktop has ten pages. The previous nine-page smoke run below describes the original release.

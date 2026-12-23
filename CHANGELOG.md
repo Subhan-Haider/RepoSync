@@ -1,5 +1,13 @@
 # Branchport release notes
 
+## 1.2.0 — Browser authorization preview
+
+- Connect GitHub uses the official device flow. Copy a verification code, approve in the browser and return to Branchport. The desktop app never asks for a username or password.
+- Includes cancellation, retry, countdown, throttling and authorization error handling.
+- Shows the verified profile and loads GitHub App installation repositories. Windows Credential Manager holds the access token. Reconnect on expiration.
+
+**Setup required** — The GitHub App owner must enable Device Flow and install the app on selected repositories with Contents read access. Live end-to-end authorization is pending. Existing public discovery remains available. Quit Branchport before upgrading with the unsigned Windows installer.
+
 ## 1.1.0 — Public repositories and light desktop preview
 
 - Search GitHub by name, topic, language, stars and push date without signing in.
