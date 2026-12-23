@@ -1,5 +1,10 @@
 # Branchport release notes
 
+## 1.10.1 — Windows setup wizard release
+
+- Replace the old setup confirmation with the Windows installation wizard.
+- Keep installation type and user scope selections independent.
+
 ## 1.10.0 — Windows setup wizard
 
 - Guided setup with license review, disk checks, shortcuts, Git verification and installation progress.
