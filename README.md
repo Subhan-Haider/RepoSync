@@ -1,4 +1,8 @@
-# Branchport 1.2.3
+# Branchport 1.3.0
+
+## Repository view
+
+Click a row to toggle its selection. Select all applies to visible matches. Download shows the number of selected projects. Use Actions or right-click for favorites, archiving, categories, GitHub and releases. Columns reveals additional fields including tags, descriptions and licenses. Sync all and Pause remain on Dashboard and Synchronization.
 
 ## Account setup
 
@@ -36,7 +40,7 @@ The default light theme uses bundled [Inter](src/fonts/OFL.txt). Select Dark the
 7. **Reports & exports** writes seven inventory and history files to %LOCALAPPDATA%\Branchport\Reports. Export a copy to a safe drive, especially backup-manifest.json. After reinstalling, recover a trusted manifest, reconnect GitHub, then review drive mappings. CSV and XLSX imports merge tags, category and unused owner/repository paths by known ID. They cannot restore a Git database.
 8. Exit from the tray before installing a newer build over this version. Uninstall via Windows Installed apps. Keep personal files outside the program directory. The SQLite database, reports, backup roots, repositories and shared Git credentials survive uninstall. Disconnecting stops this app using an account. Revoke OAuth in GitHub or remove shared credentials separately if needed.
 
-For portable use, copy the entire **dist\v1.2.3\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
+For portable use, copy the entire **dist\v1.3.0\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
 
 ## Data protection
 

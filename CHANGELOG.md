@@ -1,5 +1,11 @@
 # Branchport release notes
 
+## 1.3.0 — A simpler repository view
+
+Search and filter in one row, select multiple repositories with a click, and see how many will download. The table shows owners beneath project names, language colors, visibility labels, readable dates and file sizes. Choose Columns to show extra fields or Actions to organize projects. Sidebar icons identify each workspace.
+
+Quit earlier versions before running the unsigned Windows installer. Portable libraries are stored alongside their executable.
+
 ## 1.2.3 — Account repository discovery
 
 Fixed an empty My GitHub Repositories view for signed-in users without an app installation. Branchport now loads the authenticated catalog at startup and merges installation results by repository ID. The repository view provides private access setup guidance and displays refresh errors.

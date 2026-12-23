@@ -5,6 +5,7 @@ from PySide6.QtCore import *
 from worker import Worker
 from sync import *
 import backup
+import library_view as library
 from connect import Connect
 from sidebar_profile import ProfileButton
 import vault
@@ -127,6 +128,9 @@ class Window(QMainWindow,Explorer):
         names=['Dashboard','Repositories','Synchronization','Destinations','USB & drives','Backup & recovery','Reports & exports','Activity history','Settings']
         names.insert(2,'Explore GitHub')
         self.nav.addItems(names)
+        self.nav.setIconSize(QSize(17,17))
+        self.nav.setFrameShape(QFrame.NoFrame)
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         rail.addWidget(self.nav)
         self.account=ProfileButton(self)
         self.account.clicked.connect(lambda: webbrowser.open('https://github.com/'+self.account.account_id))
@@ -135,14 +139,19 @@ class Window(QMainWindow,Explorer):
         self.sign_out=button('Log out',lambda:self.disconnect(self.account.account_id))
         rail.addWidget(self.sign_in)
         rail.addWidget(self.sign_out)
-        rail.addWidget(label('   Branchport   ·   1.2.3','muted'))
+        rail.addWidget(label('   Branchport   ·   1.3.0','muted'))
         body=QVBoxLayout()
         body.setContentsMargins(24,25,30,18)
         body.setSpacing(16)
         layout.addLayout(body,1)
         self.title=label('Dashboard','heading')
         self.pauser=button('Pause',self.pause)
-        row(body,self.title,None,self.pauser,button('Sync all',self.all,True))
+        self.sync_all=button('Sync all',self.all,True)
+        self.library_count=label('','muted')
+        self.import_button=button('+  Import Repository',self.import_url)
+        self.download_button=button('Download',self.download,True)
+        self.download_button.setIcon(library.icon(library.DOWNLOAD,'white'))
+        row(body,self.title,self.library_count,None,self.pauser,self.sync_all,self.import_button,self.download_button)
         self.stack=QStackedWidget()
         body.addWidget(self.stack,1)
         self.status=label('Ready','muted')
@@ -153,6 +162,7 @@ class Window(QMainWindow,Explorer):
         self.nav.currentRowChanged.connect(lambda i:(self.stack.setCurrentIndex(i),self.title.setText(names[i])))
         self.build()
         self.build_explorer(row,button,label)
+        self.nav.currentRowChanged.connect(self.page_actions)
         explore=self.stack.widget(9)
         self.stack.removeWidget(explore)
         self.stack.insertWidget(2,explore)
@@ -166,7 +176,7 @@ class Window(QMainWindow,Explorer):
         v=QVBoxLayout(w)
         v.setContentsMargins(0,0,0,0)
         v.setSpacing(13)
-        v.addWidget(label(desc,'muted'))
+        if desc:v.addWidget(label(desc,'muted'))
         return v
     def grid(self,v,headers):
         g=Grid(headers.split('|'))
@@ -194,31 +204,58 @@ class Window(QMainWindow,Explorer):
         v.addWidget(self.summary)
         row(v,label('Recent activity','section'),None,button('View history',lambda:self.nav.setCurrentRow(8)))
         self.recent=self.grid(v,'Time|Task|Repository|Result|Details')
-        v=self.page('Select rows with Ctrl or Shift. Each root receives an owner and repository subfolder.')
-        self.group=QComboBox()
+        v=self.page('')
+        self.group=library.FilterBox()
         self.group.addItems(GROUPS)
         self.group.currentIndexChanged.connect(self.filter)
         self.membership={}
         self.search=QLineEdit()
-        self.search.setPlaceholderText('Search names, languages, categories or tags')
+        self.search.setPlaceholderText('Search repositories, languages or tags')
+        self.search.addAction(library.icon(library.SEARCH),QLineEdit.LeadingPosition)
+        self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.filter)
-        self.visibility=QComboBox()
+        self.visibility=library.FilterBox()
         self.visibility.addItems(['All','public','private','internal','Multiple copies','Unavailable'])
         self.visibility.currentIndexChanged.connect(self.filter)
-        row(v,self.group,self.search,self.visibility,button('Refresh GitHub',self.refresh))
+        self.visibility.setItemText(0,'All visibility')
+        for j in (1,2,3):self.visibility.setItemText(j,self.visibility.itemText(j).capitalize())
+        refresh=button('Refresh',self.refresh)
+        refresh.setToolTip('Refresh GitHub')
+        refresh.setIcon(library.icon(library.REFRESH))
+        for field in (self.search,self.group,self.visibility,refresh):field.setFixedHeight(36)
+        row(v,self.search,self.group,self.visibility,refresh)
         self.access_note=label('','muted')
         self.access_note.setWordWrap(True)
         self.access_link=button('Manage access',lambda:webbrowser.open('https://github.com/apps/branchport-desktop/installations/new'))
         access_row=row(v,self.access_note,self.access_link)
         access_row.setStretch(0,1)
-        row(v,button('Import Repository',self.import_url),button('Favorite',lambda:self.toggle_flag('favorite')),
-            button('Archive',lambda:self.toggle_flag('local_archive')),None,button('Download selected',self.download,True))
-        row(v,button('Select all',lambda:self.repos.selectAll()),button('Clear',lambda:self.repos.clearSelection()),
-            button('Categorize',self.categorize),button('GitHub',self.browse),button('Releases',lambda:self.browse('/releases')),None)
+        self.select_visible=QPushButton('Select all')
+        self.select_visible.setCursor(Qt.PointingHandCursor)
+        self.select_visible.clicked.connect(self.select_rows)
+        self.selection_note=label('','muted')
+        self.more=QPushButton('Actions')
+        self.more.setCursor(Qt.PointingHandCursor)
+        self.actions_menu=QMenu(self.more)
+        self.more.setMenu(self.actions_menu)
+        self.columns=QPushButton('Columns')
+        self.columns.setCursor(Qt.PointingHandCursor)
+        row(v,self.select_visible,self.selection_note,None,self.columns,self.more)
         self.repos=self.grid(v,'Owner / name|Visibility|Language|Copies|Size KiB|Updated|Default branch|Category|Tags|Description|Source|Favorite|License')
-        self.repos.horizontalHeader().moveSection(10,1)
-        for j,width in enumerate([228,92,110,70,90,190,135,110,120,300,137,85,125]):
-            self.repos.setColumnWidth(j,width)
+        library.configure(self.repos)
+        self.columns.setMenu(library.columns_menu(self.repos,self.columns))
+        self.single_actions=[]
+        for title,fn in [('Favorite / unfavorite',lambda:self.toggle_flag('favorite')),
+                         ('Archive / unarchive',lambda:self.toggle_flag('local_archive')),
+                         ('Categorize',self.categorize),('Open on GitHub',self.browse),
+                         ('View releases',lambda:self.browse('/releases'))]:
+            action=self.actions_menu.addAction(title,fn)
+            if title in ('Open on GitHub','View releases'):self.single_actions.append(action)
+        self.repos.itemSelectionChanged.connect(self.selection_changed)
+        self.repos.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.repos.customContextMenuRequested.connect(self.repo_menu)
+        self.empty_note=label('','muted')
+        self.empty_note.setAlignment(Qt.AlignCenter)
+        v.addWidget(self.empty_note,1)
         v=self.page('Polling runs in the tray. Manual mode disables scheduled pulls. Pause takes effect after the current task.')
         self.interval=QSpinBox()
         self.interval.setRange(0,604800)
@@ -297,6 +334,8 @@ class Window(QMainWindow,Explorer):
                            (QPalette.Highlight,'#4778DB'),(QPalette.HighlightedText,'#ffffff')]:
             app_palette.setColor(role,QColor(color))
         QApplication.setPalette(app_palette)
+        for index,path in enumerate(library.PATHS):
+            self.nav.item(index).setIcon(library.icon(path,muted))
         QApplication.instance().setStyleSheet(f'''
         QWidget {{color:{ink}; font:10pt "Inter";background:{bg}}}
         QFrame#rail,QListWidget,QMenu {{background:{rail};border:none}}
@@ -318,6 +357,15 @@ class Window(QMainWindow,Explorer):
         QPushButton#identity:hover {{background:{selected}}}
         QPushButton:hover,QMenu::item:selected {{background:{selected};color:{emphasis}}}
         QPushButton#primary {{background:#4778DB;color:white;border:none}}
+        QPushButton#primary:disabled {{background:{selected};color:{muted}}}
+        QPushButton::menu-indicator {{subcontrol-position:right center;right:6px}}
+        QPushButton:has-menu {{padding-right:22px}}
+        QMenu {{padding:5px;border:1px solid {line}}}
+        QMenu::item {{padding:7px 22px 7px 28px}}
+        FilterBox::drop-down {{border:0;width:22px}}
+        FilterBox {{padding-right:20px}}
+        QLineEdit:focus,QComboBox:focus {{border-color:#4778DB}}
+        QListWidget {{outline:0}}
         QPushButton#primary:hover {{background:#3967BD}}
         QListWidget::item {{padding:9px 10px;margin:1px;border-radius:7px}}
         QListWidget::item:selected,QTableWidget::item:selected {{background:{selected};color:{emphasis}}}
@@ -356,10 +404,12 @@ class Window(QMainWindow,Explorer):
         cutoff=(datetime.now().astimezone()-timedelta(days=30)).isoformat()
         recent={d['repo'] for d in ds if d.get('first','') >= cutoff}
         self.membership={i:self.groups(r,active,recent) for i,r in rs.items()}
+        self.repos.blockSignals(True)
         self.repos.fill([(i,r['name'],r['visibility'] if active.intersection(r['accounts']) or r.get('imported') else 'Unavailable',
             r['language'],counts.get(i,0),r['size'],r['updated'],r['default'],r.get('category',''),r.get('tags',''),r['description'],
             ('Imported ' if r.get('imported') else '')+('fork' if r.get('fork') else 'original'),
             'Yes' if r.get('favorite') else '',r.get('license','')) for i,r in rs.items()])
+        self.repos.blockSignals(False)
         self.filter()
         def display(d):
             return drives[d['volume']]+d['path'][3:] if d['volume'] in drives else d['path']
@@ -392,10 +442,44 @@ class Window(QMainWindow,Explorer):
     def filter(self,*args):
         g=self.repos
         term=self.search.text().casefold()
-        vis=self.visibility.currentText()
+        vis=['All','public','private','internal','Multiple copies','Unavailable'][self.visibility.currentIndex()]
         for i in range(g.rowCount()):
             ok=vis in ('All',g.item(i,1).text()) or vis=='Multiple copies' and int(g.item(i,3).text())>1
             g.setRowHidden(i,not self.membership[g.item(i,0).data(Qt.UserRole)][self.group.currentIndex()] or not ok or not any(term in g.item(i,j).text().casefold() for j in [0,2,7,8,9]))
+        self.visible_rows=sum(not g.isRowHidden(i) for i in range(g.rowCount()))
+        self.library_count.setText(f'{self.visible_rows:,} of {g.rowCount():,}' if self.visible_rows!=g.rowCount() else f'{g.rowCount():,}')
+        self.empty_note.setText('No matches. Try another search or filter.' if g.rowCount() else 'Connect GitHub or import a repository to get started.')
+        self.empty_note.setVisible(not self.visible_rows)
+        self.repos.setVisible(bool(self.visible_rows))
+        self.selection_changed()
+
+    def page_actions(self,index):
+        for w in [self.pauser,self.sync_all]:w.setVisible(index!=1)
+        for w in [self.library_count,self.import_button,self.download_button]:w.setVisible(index==1)
+
+    def repo_menu(self,pos):
+        index=self.repos.indexAt(pos)
+        if index.isValid():
+            if not self.repos.selectionModel().isRowSelected(index.row()):
+                self.repos.clearSelection()
+                self.repos.selectRow(index.row())
+            self.actions_menu.popup(self.repos.viewport().mapToGlobal(pos))
+
+    def select_rows(self,checked=False):
+        if not self.repos.ids():self.repos.selectAll()
+        else:self.repos.clearSelection()
+
+    def selection_changed(self):
+        count=len(self.repos.ids())
+        visible=getattr(self,'visible_rows',0)
+        self.select_visible.setEnabled(bool(visible))
+        self.select_visible.setText('Clear selection' if count else 'Select all')
+        self.selection_note.setText(f'{count} selected' if count else '')
+        self.more.setEnabled(bool(count))
+        self.download_button.setEnabled(bool(count))
+        self.download_button.setText(f'Download ({count})' if count else 'Download')
+        for action in self.single_actions:action.setEnabled(count==1)
+
     def progress(self,title,n,total):
         self.status.setText(title[:75])
         self.bar.setRange(0,max(total,1))
