@@ -47,6 +47,8 @@ def synchronize(d,r,account,remote=None,push=False,switch='',check_only=False,to
     d['path']=str(p)
     branch=d['branch']=git('branch','--show-current')
     if git('status','--porcelain','--untracked-files=normal'):
+        if git('ls-files','--unmerged'):
+            raise Conflict('Unresolved merge conflict. Review the affected files before syncing.')
         raise Conflict('Local edits. Commit or move them before retrying.')
     if any((p/'.git'/flag).exists() for flag in ['MERGE_HEAD','REBASE_HEAD','rebase-merge','rebase-apply','CHERRY_PICK_HEAD','REVERT_HEAD','BISECT_LOG']):
         raise Conflict('Finish the active Git operation first.')

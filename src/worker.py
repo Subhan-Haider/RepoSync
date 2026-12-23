@@ -1,3 +1,4 @@
+from notifications import Inbox,classify
 from concurrent.futures import ThreadPoolExecutor
 import background
 from transfer import budget
@@ -17,6 +18,8 @@ class Worker(QObject):
     def __init__(self,db):
         super().__init__()
         self.db=db
+        self.inbox=Inbox(db)
+        self.scanned_drives=False
         self.jobs=queue.Queue()
         self.pending=set()
         self.hold=''
@@ -55,6 +58,12 @@ class Worker(QObject):
         cfg=db.get('config',1,{})
         drives=volumes()
         online=drives.keys()-self.drives.keys()
+        if self.scanned_drives:
+            for volume in online:
+                self.inbox.post('connected',drives[volume])
+            for volume in self.drives.keys()-drives.keys():
+                self.inbox.post('removed',self.drives[volume])
+        self.scanned_drives=True
         if self.drives!=drives:
             self.drives=drives
             self.changed.emit()
@@ -118,8 +127,16 @@ class Worker(QObject):
             try:
                 if time.time()<db.get('rate',i,{}).get('until',0):
                     raise ValueError('GitHub rate limit. Waiting for reset.')
+                existing=db.get('account',i,{})
+                known=set(automatic.catalog(db,i)) if existing.get('last') else None
                 github.refresh(db,i)
+                if known is not None:
+                    for rid,repo in automatic.catalog(db,i).items():
+                        if rid not in known:
+                            self.inbox.post('new',repo['name'])
                 automatic.discover(db,i)
+                if self.inbox.settings().get('version',True):
+                    github.check_version(db,i,self.inbox)
                 self.changed.emit()
             except Exception as err:
                 a=db.get('account',i)
@@ -135,6 +152,7 @@ class Worker(QObject):
                     db.save('account',a)
         elif k=='Export':
             reports.export(db,i)
+            self.inbox.post('reports',path=str(i))
         elif k=='Import':
             return str(reports.merge(db,i))+' rows matched'
         elif k=='Verify':
@@ -174,12 +192,14 @@ class Worker(QObject):
                         errors.append(str(e))
                 if errors:
                     raise ValueError('\n'.join(errors))
+                self.inbox.post('backup',r['name'],dest=d,path=b['path'])
             else:
                 auto=automatic.settings(db)
                 managed=d.get('automatic') and k=='Sync' and not extra
                 if managed and not automatic.allowed(auto,d,r):
                     return 'Automatic download paused'
-                initial=d.get('automatic') and not d.get('last')
+                fresh_copy=not d.get('last')
+                initial=d.get('automatic') and fresh_copy
                 previous=d.get('hash')
                 old_status=d['status']
                 d.update(status='Running',error='',requested=bool(extra) or d.get('requested',False))
@@ -200,10 +220,16 @@ class Worker(QObject):
                         opts['token']=github.access(profile)
                     synchronize(d,r,account or '',push=k=='Push',**opts)
                     if d['status']=='Update available' and old_status!=d['status']:
+                        self.inbox.post('update',r['name'],str(d.get('behind',0))+' new commits',d)
                         self.update_notice.emit(r['name']+' has new commits. Select Sync to update.')
                     elif previous and previous!=d.get('hash') and k=='Sync':
                         self.update_notice.emit(r['name']+' updated to '+d['hash'][:8])
                     d.update(retry=False,requested=False,attempts=0)
+                    if k=='Sync' and d['status']!='Update available':
+                        if fresh_copy:
+                            self.inbox.post('download',r['name'],dest=d,desktop=not initial or auto.get('notify',True))
+                        elif extra or previous!=d.get('hash'):
+                            self.inbox.post('sync',r['name'],dest=d)
                     if initial and auto.get('notify'):
                         self.downloaded.emit(r['name']+' downloaded to '+d['path'])
                 except Exception as e:
@@ -239,6 +265,8 @@ class Worker(QObject):
             self.db.remove('task',key)
         except Exception as e:
             self.errors.add(key)
+            if k in ('Sync','Check','Switch','Push','Refresh','Backup','Export'):
+                self.inbox.post(classify(k,e),name,str(e),self.db.get('dest',i))
             task=self.db.get('task',key)
             if task and not isinstance(e,(Conflict,ValueError)):
                 attempts=task.get('attempts',0)+1
@@ -280,6 +308,7 @@ class Worker(QObject):
                     if hold!=self.hold or self.wake.is_set():
                         self.db.log('Background','Scheduler',hold or 'Resumed','')
                         if self.hold=='Offline' and not hold:
+                            self.inbox.post('online')
                             for task in self.db.rows('task'):
                                 if task['kind']!='Backup' and task['target'] not in self.active:
                                     task['due']=0
@@ -288,6 +317,8 @@ class Worker(QObject):
                         self.wake.clear()
                         self.changed.emit()
                     if not self.hold and deferred:
+                        if any(job[0]=='Sync' for job in deferred):
+                            self.inbox.post('resumed')
                         for item in deferred:
                             self.jobs.put(item)
                         deferred.clear()
@@ -301,7 +332,12 @@ class Worker(QObject):
                     enabled=self.db.get('config',1,{}).get('reports',True) or (auto.get('enabled') and auto.get('reports'))
                     if enabled and time.time()>=retry_report:
                         retry_report=time.time()+60
-                        reports.export(self.db,self.db.root/'Reports')
+                        try:
+                            reports.export(self.db,self.db.root/'Reports')
+                        except Exception as e:
+                            self.inbox.post(classify('Export',e),detail=str(e))
+                            raise
+                        self.inbox.post('reports',path=str(self.db.root/'Reports'))
                         retry_report=0
                     elif not enabled:
                         retry_report=0

@@ -106,6 +106,8 @@ def run(*args,cwd=None,stdin=None,timeout=1800,anonymous=False,github_token=None
                 proc.communicate()
                 raise
     if proc.returncode:
+        if any(x in stderr.lower() for x in ('no space left','not enough space','disk full')):
+            raise OSError(28,'Insufficient disk space')
         if github_token:
             raise RuntimeError('GitHub transfer failed. Check your connection, app installation and Contents permission.')
         raise RuntimeError(stderr.strip()[-900:] or 'Git operation failed')
