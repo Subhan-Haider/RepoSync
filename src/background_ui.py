@@ -1,3 +1,4 @@
+import os
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QGridLayout,QPushButton,QSpinBox)
 from workspace import Toggle,caption,card
 
@@ -22,6 +23,7 @@ class BackgroundSettings(QDialog):
             grid.setHorizontalSpacing(22)
             panel.addLayout(grid)
             for i,(key,text,default) in enumerate(options):
+                if os.name!='nt' and key in ('startup','recover','resume','metered','battery'):continue
                 box=Toggle(text)
                 box.setChecked(cfg.get(key,default))
                 self.flags[key]=box
@@ -34,6 +36,7 @@ class BackgroundSettings(QDialog):
                 ('parallel','Simultaneous downloads',1,6,1,''),
                 ('cpu','Git CPU limit',5,100,100,' %'),
                 ('bandwidth','Shared GitHub transfer speed',0,1048576,0,' KiB/s')]:
+            if os.name!='nt' and key=='cpu':continue
             row=QHBoxLayout()
             panel.addLayout(row)
             row.addWidget(caption(title,'body'))
@@ -47,7 +50,7 @@ class BackgroundSettings(QDialog):
             box.setMinimumWidth(155)
             self.numbers[key]=box
             row.addWidget(box)
-        main.addWidget(caption('Windows sign-in starts silently. Pause and Exit let active transfers finish.'))
+        main.addWidget(caption('Pause and Exit let active transfers finish.'))
         row=QHBoxLayout()
         main.addLayout(row)
         row.addStretch()
@@ -59,8 +62,8 @@ class BackgroundSettings(QDialog):
 
     def dependencies(self,on):
         for name in ('startup','close_tray','minimized','recover'):
-            self.flags[name].setEnabled(on)
+            if name in self.flags:self.flags[name].setEnabled(on)
 
     def values(self):
-        return {**{k:w.isEnabled() and w.isChecked() for k,w in self.flags.items()},
+        return {'startup':False,'recover':False,**{k:w.isEnabled() and w.isChecked() for k,w in self.flags.items()},
                 **{k:w.value() for k,w in self.numbers.items()}}

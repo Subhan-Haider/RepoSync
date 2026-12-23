@@ -1,5 +1,6 @@
 """Keyboard, context, inbox and repository workflows for the desktop shell."""
 import os,time,webbrowser
+from platform_paths import open_folder
 from pathlib import Path
 from datetime import datetime
 from PySide6.QtWidgets import (QMessageBox,QDialog,QVBoxLayout,QListWidget,QAbstractItemView,QMenu,QPlainTextEdit,
@@ -75,7 +76,7 @@ class DesktopUI:
         path=self.worker.drives.get(self.selected(self.disks))
         if not path:
             raise ValueError('Reconnect this drive first.')
-        os.startfile(path)
+        open_folder(path)
 
     def row_commands(self,table,commands):
         def menu(pos):
@@ -107,7 +108,7 @@ class DesktopUI:
 
     def toast_error(self,text):
         self.db.log('Notifications','Windows','Failed',text)
-        self.status.setText('Windows could not deliver a notification. Check Windows notification settings.')
+        self.status.setText('Check your desktop notification settings.')
 
     def view_notifications(self):
         self.reveal()
@@ -130,7 +131,7 @@ class DesktopUI:
             if not folder.is_absolute() or not folder.is_dir():
                 QMessageBox.warning(QApplication.activeModalWidget() or self,'Folder unavailable',f'This report folder is missing or offline.\n\n{folder}\n\nReconnect the drive or generate new reports.')
                 return
-            os.startfile(str(folder))
+            open_folder(str(folder))
             self.inbox.mark(n['id'])
             self.update_bell()
             return
@@ -164,7 +165,7 @@ class DesktopUI:
             webbrowser.open('https://github.com/Subhan-Haider/Branchport/releases')
             return
         if action=='folder' and d:
-            os.startfile(owned(d))
+            open_folder(owned(d))
             return
         if action=='repo' or n['page']==1:
             self.locate(n['name'])

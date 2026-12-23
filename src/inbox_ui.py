@@ -35,7 +35,7 @@ class Preferences(QDialog):
         cfg['desktop']=w.cfg.get('notify',True)
         self.flags={}
         for title,items in [
-            ('Delivery',[('desktop','Windows notifications'),('inapp','In-app notifications'),('sound','Sound'),
+            ('Delivery',[('desktop','Desktop notifications'),('inapp','In-app notifications'),('sound','Sound'),
                          ('important','Important only'),('dnd','Do Not Disturb'),('quiet','Quiet hours')]),
             ('Events',[('new','New repositories'),('download','Downloads'),('update','Available updates'),
                        ('sync','Successful syncs'),('failure','Sync failures and conflicts'),('usb','Drive changes'),

@@ -1,9 +1,11 @@
-import ctypes,winreg,time
+import ctypes,os,time
 from datetime import datetime,timedelta,timezone
 from xml.etree import ElementTree as ET
 from PySide6.QtCore import QObject,Signal,QTimer
-from winrt.windows.ui.notifications import ToastNotificationManager,ToastNotification,ToastActivatedEventArgs
-from winrt.windows.data.xml.dom import XmlDocument
+if os.name=='nt':
+    import winreg
+    from winrt.windows.ui.notifications import ToastNotificationManager,ToastNotification,ToastActivatedEventArgs
+    from winrt.windows.data.xml.dom import XmlDocument
 from notifications import grouped,quiet
 
 APP='Branchport.Desktop'
@@ -82,6 +84,11 @@ class Desktop(QObject):
                 self.failed.emit(str(e))
 
     def send(self,note,sound):
+        if os.name!='nt':
+            tray=self.parent().tray
+            if tray.isSystemTrayAvailable() and tray.supportsMessages():
+                tray.showMessage(note['title'],note['name'] or note['detail'] or note['path'])
+            return
         if not self.notifier:
             with winreg.CreateKey(winreg.HKEY_CURRENT_USER,'Software\\Classes\\AppUserModelId\\'+APP) as key:
                 winreg.SetValueEx(key,'DisplayName',0,winreg.REG_SZ,'Branchport')

@@ -1,9 +1,13 @@
 """Windows per-user startup, crash recovery and power/network policy."""
-import ctypes,os,subprocess,sys,time,winreg
+import ctypes,os,subprocess,sys,time
 from pathlib import Path
-from winrt.windows.networking.connectivity import NetworkInformation,NetworkCostType,NetworkConnectivityLevel
+if os.name=='nt':
+    import winreg
+    from winrt.windows.networking.connectivity import NetworkInformation,NetworkCostType,NetworkConnectivityLevel
 
 def state(cfg):
+    if os.name!='nt':
+        return ''
     power=(ctypes.c_ubyte*12)()
     if cfg.get('battery') and ctypes.windll.kernel32.GetSystemPowerStatus(power) and power[0]==0:
         return 'On battery'
@@ -32,6 +36,7 @@ def command():
     return args
 
 def startup(enabled):
+    if os.name!='nt':return
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Run') as key:
         if enabled:
             winreg.SetValueEx(key,'Branchport',0,winreg.REG_SZ,subprocess.list2cmdline(command()+['--tray']))
@@ -42,6 +47,7 @@ def startup(enabled):
                 pass
 
 def supervise(old,enabled):
+    if os.name!='nt':return
     if old and old.poll() is None:
         if enabled:
             return old

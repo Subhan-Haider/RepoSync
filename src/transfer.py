@@ -13,7 +13,7 @@ class Budget:
     def configure(self,cfg):
         self.speed=cfg.get('bandwidth',0)*1024
         percent=cfg.get('cpu',100)
-        if percent==self.percent:
+        if not hasattr(ctypes,'windll') or percent==self.percent:
             return
         api=ctypes.windll.kernel32
         if not self.job:

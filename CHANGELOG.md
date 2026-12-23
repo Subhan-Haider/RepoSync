@@ -1,5 +1,11 @@
 # Branchport release notes
 
+## 1.9.0 — Linux and macOS preview
+
+- Add Linux x86-64 and Apple silicon desktop builds with Git, repository browsing, synchronization, backups and reports.
+- Store device credentials in Secret Service or macOS Keychain. Use GitHub Releases to update these builds manually.
+- Windows retains its installer and automatic updates.
+
 ## 1.8.5 — Branchport icons
 
 - Embed the Branchport logo in Windows Setup, the desktop executable and shortcuts at ten display sizes.

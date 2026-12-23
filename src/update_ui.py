@@ -29,7 +29,7 @@ class Manager(QObject):
         self.progress.connect(self.advance)
         self.clock=QTimer(self)
         self.clock.timeout.connect(self.tick)
-        if getattr(sys,'frozen',False) and '--smoke' not in sys.argv:
+        if os.name=='nt' and getattr(sys,'frozen',False) and '--smoke' not in sys.argv:
             self.clock.start(5000)
         self.dialog=None
         self.requested=False
@@ -136,6 +136,10 @@ class Manager(QObject):
         raise RuntimeError('Installer could not start. Current installation retained.')
 
     def show(self):
+        if os.name!='nt':
+            import webbrowser
+            webbrowser.open('https://github.com/Subhan-Haider/Branchport/releases')
+            return
         if self.dialog:
             self.dialog.raise_()
             return

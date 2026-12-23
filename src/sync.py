@@ -4,7 +4,7 @@ class Conflict(Exception):
     pass
 
 def validate_name(name):
-    if not re.fullmatch(r'[\w.-]+/[\w.-]+',name) or any(os.path.isreserved(s) or s.endswith('.') or s.casefold()=='.git' for s in name.split('/')):
+    if not re.fullmatch(r'[\w.-]+/[\w.-]+',name) or any((os.name=='nt' and os.path.isreserved(s)) or s.endswith('.') or s.casefold()=='.git' for s in name.split('/')):
         raise ValueError('Invalid repository path')
 
 def target(r,base):

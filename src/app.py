@@ -6,7 +6,10 @@ import background
 from background_ui import BackgroundSettings
 from auto_settings import DownloadSettings,TITLE
 import automatic
-import sys,os,winreg,difflib,shutil,webbrowser
+import sys,os,difflib,shutil,webbrowser
+from platform_paths import library_root,open_folder,launch_tool
+if os.name=='nt':
+    import winreg
 from PySide6.QtWidgets import *
 from PySide6.QtGui import *
 from PySide6.QtCore import *
@@ -371,7 +374,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.dest_search.textChanged.connect(self.filter_destinations)
         row(v,self.dest_search)
         edit=ui.menu_button('Open in',[(name,lambda checked=False,t=tool:self.open_copy(self.dest,t))
-            for name,tool in [('File Explorer','Explorer'),('VS Code','Code'),('Terminal','Terminal')]])
+            for name,tool in [('Open folder','Explorer'),('VS Code','Code'),('Terminal','Terminal')]])
         inspect=ui.menu_button('Git tools',[(k,lambda checked=False,t=k:self.inspect(self.dest,t))
             for k in ['README','Branches','Tags','Commits','Review']]+[('Switch branch',self.switch_branch)])
         change=button('Change folder',self.change)
@@ -470,7 +473,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.accounts.setMaximumHeight(124)
         self.accounts.setMinimumHeight(80)
         ui.bind(self.accounts,(profile,1),(disconnect,1))
-        self.accounts.setToolTip('Access tokens are stored in Windows Credential Manager.')
+        self.accounts.setToolTip('Access tokens are stored in the system credential store.')
         paths=ui.card(v)
         self.default=QLineEdit(self.cfg.get('default',''))
         self.default.setPlaceholderText('Choose a folder when downloading')
@@ -492,7 +495,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
                 panel.addWidget(self.background_state)
                 self.theme_mode=library.FilterBox()
                 self.theme_mode.setAccessibleName('Theme')
-                for text,value in [('Use Windows setting','system'),('Light','light'),('Dark','dark')]:
+                for text,value in [('Use system setting','system'),('Light','light'),('Dark','dark')]:
                     self.theme_mode.addItem(text,value)
                 self.theme_mode.setCurrentIndex(max(0,self.theme_mode.findData(self.cfg.get('theme','system'))))
                 row(panel,label('Theme','body'),None,self.theme_mode)
@@ -504,7 +507,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         prefs.setStretch(0,1)
         prefs.setStretch(1,1)
         self.tray_update()
-        row(v,label('Branchport   ·   '+github.VERSION,'muted'),None,button('Software Updates',self.updates.show),button('Quit Branchport',self.quit))
+        row(v,label('Branchport   ·   '+github.VERSION,'muted'),None,button('Software Updates',self.updates.show) if os.name=='nt' else button('GitHub Releases',lambda:webbrowser.open('https://github.com/Subhan-Haider/Branchport/releases')),button('Quit Branchport',self.quit))
         v.addStretch()
 
     def configure_background(self):
@@ -589,6 +592,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
             self.reveal()
 
     def nativeEvent(self,eventType,message):
+        if os.name!='nt':return super().nativeEvent(eventType,message)
         from ctypes.wintypes import MSG
         msg=MSG.from_address(int(message))
         if msg.message==0x1A and hasattr(self,'theme_mode'):
@@ -651,6 +655,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         if mode=='system':
             dark=QApplication.styleHints().colorScheme()==Qt.ColorScheme.Dark
             try:
+                if os.name!="nt":raise OSError
                 with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as key:
                     dark=winreg.QueryValueEx(key,'AppsUseLightTheme')[0]==0
             except OSError:
@@ -700,6 +705,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.repos.blockSignals(False)
         self.filter()
         def display(d):
+            if os.name!='nt':return d['path']
             return drives[d['volume']]+d['path'][3:] if d['volume'] in drives else d['path']
         data=[(d['id'],rs[d['repo']]['name'],d['status'],d.get('branch','')) for d in ds]
         self.dest.fill([(*x,d.get('first',''),display(d)) for x,d in zip(data,ds)])
@@ -859,11 +865,11 @@ class Window(QMainWindow,Explorer,DesktopUI):
         base=base or self.pick()
         if not base:return
         errors=[]
-        known={(x['volume'],x['path'][2:].lower()) for x in self.db.rows('dest')}
+        known={(x['volume'],os.path.normcase(x['path'][2:] if os.name=='nt' else x['path'])) for x in self.db.rows('dest')}
         for i in ids:
             try:
                 d=target(self.db.get('repo',i),base)
-                if (d['volume'],d['path'][2:].lower()) in known:raise ValueError('Already configured: '+d['path'])
+                if (d['volume'],os.path.normcase(d['path'][2:] if os.name=='nt' else d['path'])) in known:raise ValueError('Already configured: '+d['path'])
                 d.update(requested=True,retry=True)
                 self.db.save('dest',d)
                 self.worker.add('Sync',d['id'],'manual')
@@ -908,7 +914,8 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.worker.add('Inspect',self.selected(g),k)
     def open_copy(self,g,tool):
         p=owned(self.db.get('dest',self.selected(g)))
-        if tool=='Explorer':os.startfile(p)
+        if tool=='Explorer':open_folder(p)
+        elif os.name!='nt':launch_tool(p,tool)
         elif tool=='Terminal':subprocess.Popen([os.environ['COMSPEC'],'/d'],cwd=p,creationflags=subprocess.CREATE_NEW_CONSOLE)
         else:
             code=next((x/'Microsoft VS Code/Code.exe' for x in [Path(os.environ['LOCALAPPDATA'])/'Programs',Path(os.environ['ProgramFiles'])] if (x/'Microsoft VS Code/Code.exe').exists()),None)
@@ -948,7 +955,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
     def folder(self):
         p=self.db.root/'Reports'
         p.mkdir(exist_ok=True)
-        os.startfile(p)
+        open_folder(p)
     def export(self):
         p=self.pick()
         if p and self.ask('Write inventory files into this folder? Existing reports with matching names will be replaced.'):self.worker.add('Export',p)
@@ -1007,19 +1014,24 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.setEnabled(False)
 
 if __name__=='__main__':
-    if '--watch' in sys.argv:
+    if os.name!='nt':os.umask(0o077)
+    if os.name=='nt' and '--watch' in sys.argv:
         background.watch(int(sys.argv[sys.argv.index('--watch')+1]))
         sys.exit()
+    if sys.platform=='darwin' and getattr(sys,'frozen',False):
+        import certifi
+        os.environ.setdefault('SSL_CERT_FILE',certifi.where())
     app=QApplication(sys.argv)
+    app.setApplicationName('Branchport')
     app.setStyle('Fusion')
     QFontDatabase.addApplicationFont(str(Path(__file__).parent/'fonts'/'Inter.ttf'))
     app.setFont(QFont('Inter',10))
     app.setQuitOnLastWindowClosed(False)
     smoke='--smoke' in sys.argv
-    root=Path.cwd()/'smoke-data' if smoke else Path(os.environ['LOCALAPPDATA'])/'Branchport'
+    root=Path.cwd()/'smoke-data' if smoke else library_root()
     if '--portable' in sys.argv and not smoke:
         root=Path(sys.executable if getattr(sys,'frozen',False) else __file__).resolve().parent/'Data'
-    session=root if smoke else Path(os.environ['LOCALAPPDATA'])/'Branchport'
+    session=root if smoke else library_root()
     session.mkdir(parents=True,exist_ok=True)
     request=session/'reveal.request'
     desktop=QLockFile(str(session/'desktop.lock'))

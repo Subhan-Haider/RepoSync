@@ -1,3 +1,5 @@
+import shutil
+from platform_paths import mounts,volume_for,system_env
 from transfer import budget,throttle
 import ctypes, json, os, re, sqlite3, subprocess, threading, uuid
 from pathlib import Path
@@ -38,6 +40,7 @@ class Store:
             return list(self.db.execute('select * from events order by rowid desc limit ?',(n,)))
 
 def volumes():
+    if os.name!='nt':return mounts()
     result={}
     api=ctypes.windll.kernel32
     for letter in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ':
@@ -51,6 +54,9 @@ def location(path):
     p=Path(path)
     if not p.is_absolute() or '..' in p.parts or any(':' in s or s.endswith((' ','.')) for s in p.parts[1:]):
         raise ValueError('Choose an absolute local folder')
+    if os.name!='nt':
+        check(p)
+        return dict(volume=volume_for(p,volumes()),path=str(p))
     for key,drive in volumes().items():
         if drive.lower()==p.anchor.lower():
             check(p)
@@ -64,40 +70,49 @@ def check(p):
     return p
 
 def resolve(d):
-    drive=volumes().get(d['volume'])
+    drives=volumes()
+    drive=drives.get(d['volume'])
     if not drive:
         raise OSError('Drive offline')
     p=Path(d['path'])
     if not p.is_absolute() or '..' in p.parts or any(':' in s or s.endswith((' ','.')) for s in p.parts[1:]):
         raise ValueError('Unsafe stored path')
+    if os.name!='nt':
+        if volume_for(p,drives)!=d['volume']:
+            raise OSError('Destination volume changed')
+        return check(p)
     return check(Path(drive)/p.relative_to(p.anchor))
 
 def run(*args,cwd=None,stdin=None,timeout=1800,anonymous=False,github_token=None):
-    env={k:v for k,v in os.environ.items() if not k.startswith(('GIT_','GCM_'))}
+    env={k:v for k,v in system_env().items() if not k.startswith(('GIT_','GCM_'))}
     env.update(GIT_TERMINAL_PROMPT='0',GCM_INTERACTIVE='never',GCM_CREDENTIAL_STORE='wincred')
     if github_token:
         import base64
         header=base64.b64encode(('x-access-token:'+github_token).encode()).decode()
         env.update(GIT_CONFIG_COUNT='1',GIT_CONFIG_KEY_0='http.https://github.com/.extraHeader',
                    GIT_CONFIG_VALUE_0='Authorization: Basic '+header)
-    exe=Path(os.environ['ProgramFiles'])/'Git/cmd/git.exe'
-    if not exe.exists():
+    exe=Path(shutil.which('git') or '/usr/bin/git') if os.name!='nt' else Path(os.environ['ProgramFiles'])/'Git/cmd/git.exe'
+    if not exe.exists() and os.name=='nt':
         exe=Path(os.environ['LOCALAPPDATA'])/'Programs/Git/cmd/git.exe'
     if not exe.exists():
-        raise RuntimeError('Install Git for Windows with Credential Manager')
+        raise RuntimeError('Install Git and make it available on PATH')
     if hasattr(os,'add_dll_directory') and getattr(__import__('sys'),'frozen',False):
         ctypes.windll.kernel32.SetDllDirectoryW(None)
     options=['-c','credential.helper=manager']
+    if os.name!='nt':
+        options=[]
+        env.pop('GCM_CREDENTIAL_STORE',None)
     if anonymous:
-        env.update(GIT_CONFIG_GLOBAL='NUL',GIT_CONFIG_NOSYSTEM='1')
+        env.update(GIT_CONFIG_GLOBAL=os.devnull,GIT_CONFIG_NOSYSTEM='1')
         options=['-c','http.followRedirects=false','-c','http.sslBackend=schannel',
                  '-c','protocol.allow=never','-c','protocol.https.allow=always']
+    if anonymous and os.name!='nt':del options[2:4]
     network=any(arg in ('clone','fetch','push') for arg in args)
     with throttle(env,network) as proxy:
-        with subprocess.Popen([exe,'-c','core.hooksPath=NUL','-c','credential.helper=',
+        with subprocess.Popen([exe,'-c','core.hooksPath='+os.devnull,'-c','credential.helper=',
             *options,*proxy,'-c','core.fsmonitor=false',*args],cwd=cwd,stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,stderr=subprocess.PIPE,encoding='utf8',errors='replace',
-            env=env,creationflags=subprocess.CREATE_NO_WINDOW) as proc:
+            env=env,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)) as proc:
             try:
                 budget.attach(proc)
                 stdout,stderr=proc.communicate(stdin or '',timeout=timeout if not proxy else max(timeout,86400))
