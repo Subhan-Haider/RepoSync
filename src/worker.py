@@ -151,6 +151,8 @@ class Worker(QObject):
                 db.save('dest',d)
                 try:
                     accounts=[a for a in r['accounts'] if db.get('account',a)]
+                    if managed and not accounts:
+                        raise RuntimeError('Waiting for a connected GitHub account')
                     account=accounts[d.get('attempts',0)%len(accounts)] if accounts else None
                     if not account and not r.get('imported'):
                         raise Conflict('Reconnect or refresh your GitHub account')
@@ -190,18 +192,24 @@ class Worker(QObject):
     def loop(self):
         tick=0
         report=0
+        retry_report=0
         while not self.stop:
             try:
                 if time.time()>tick:
                     tick=time.time()+4
                     self.schedule()
-                if self.dirty and (self.jobs.empty() or time.time()>report):
+                if (self.dirty and (self.jobs.empty() or time.time()>report)) or (retry_report and time.time()>=retry_report):
                     self.dirty=False
                     report=time.time()+60
                     self.changed.emit()
                     auto=automatic.settings(self.db)
-                    if self.db.get('config',1,{}).get('reports',True) or (auto.get('enabled') and auto.get('reports')):
+                    enabled=self.db.get('config',1,{}).get('reports',True) or (auto.get('enabled') and auto.get('reports'))
+                    if enabled and time.time()>=retry_report:
+                        retry_report=time.time()+60
                         reports.export(self.db,self.db.root/'Reports')
+                        retry_report=0
+                    elif not enabled:
+                        retry_report=0
                 if self.paused:
                     time.sleep(.3)
                     continue

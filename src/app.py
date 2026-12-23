@@ -1,3 +1,5 @@
+from auto_settings import DownloadSettings,TITLE
+import automatic
 import sys,os,winreg,difflib,shutil,webbrowser
 from PySide6.QtWidgets import *
 from PySide6.QtGui import *
@@ -122,6 +124,7 @@ class Window(QMainWindow,Explorer):
         self.tray.setContextMenu(self.menu)
         self.tray.activated.connect(lambda reason:self.reveal() if reason==QSystemTrayIcon.Trigger else None)
         self.tray.show()
+        self.worker.downloaded.connect(self.download_notice)
         root=QWidget()
         self.setCentralWidget(root)
         layout=QHBoxLayout(root)
@@ -152,7 +155,7 @@ class Window(QMainWindow,Explorer):
         self.sign_out=button('Log out',lambda:self.disconnect(self.account.account_id))
         rail.addWidget(self.sign_in)
         rail.addWidget(self.sign_out)
-        rail.addWidget(label('   Branchport   ·   1.4.0','muted'))
+        rail.addWidget(label('   Branchport   ·   1.5.0','muted'))
         body=QVBoxLayout()
         body.setContentsMargins(24,25,30,18)
         body.setSpacing(16)
@@ -386,6 +389,9 @@ class Window(QMainWindow,Explorer):
         self.default=QLineEdit(self.cfg.get('default',''))
         self.default.setPlaceholderText('Choose a folder when downloading')
         row(paths,label('Default download folder','body'),self.default,button('Browse',self.choose_default))
+        self.download_state=label('','muted')
+        row(paths,label(TITLE,'body'),None,self.download_state,button('Configure…',self.configure_downloads))
+        self.refresh_download_state()
         prefs=QHBoxLayout()
         prefs.setSpacing(14)
         v.addLayout(prefs)
@@ -401,8 +407,21 @@ class Window(QMainWindow,Explorer):
                 panel.addWidget(box)
         prefs.setStretch(0,1)
         prefs.setStretch(1,1)
-        row(v,label('Branchport   ·   1.4.0','muted'),None,button('Quit Branchport',self.quit))
+        row(v,label('Branchport   ·   1.5.0','muted'),None,button('Quit Branchport',self.quit))
         v.addStretch()
+
+    def refresh_download_state(self):
+        cfg=automatic.settings(self.db)
+        self.download_state.setText(f"On  ·  {cfg['seconds']//60} min" if cfg.get('enabled') else 'Off')
+
+    def configure_downloads(self):
+        if DownloadSettings(self,self.db).exec():
+            self.refresh_download_state()
+            self.status.setText('Automatic download settings saved')
+
+    def download_notice(self,text):
+        if self.cfg.get('notify',True):
+            self.tray.showMessage('Repository downloaded',text)
 
     def filter_events(self,*args):
         term=self.event_search.text().casefold().strip()

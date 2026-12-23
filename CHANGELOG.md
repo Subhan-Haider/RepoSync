@@ -1,5 +1,12 @@
 # Branchport release notes
 
+## 1.5.0 — Automatic downloads
+
+- Watch connected accounts for new or newly accessible projects. Choose folders, filters, exclusions and a detection interval in Settings.
+- Resume queued downloads after a restart, failed transfer or USB reconnection. Existing projects are left intact.
+- Optionally synchronize copies, send notifications and update CSV, Excel and JSON inventories.
+- Automatic downloads start disabled and skip the existing catalog.
+
 ## 1.4.0 — Dashboard and desktop workspace
 
 - See live repository, drive, language and synchronization summaries on Dashboard.

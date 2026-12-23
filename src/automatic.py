@@ -11,6 +11,9 @@ def key(folder):
     path=Path(folder['path'])
     return folder['volume'],str(path.relative_to(path.anchor)).casefold()
 
+def root_key(d):
+    return key(dict(d,path=str(Path(d['path']).parent.parent)))
+
 def eligible(cfg,r):
     if not cfg.get('enabled') or not r['accounts']:
         return False
@@ -41,9 +44,11 @@ def discover(db,account):
         repos=catalog(db,account)
         seen=cfg['seen']
         fresh=repos.keys()-set(seen.get(account,repos))
+        if not fresh and account in seen and len(seen[account])==len(repos):
+            return
         destinations=db.rows('dest')
         paths={key(d) for d in destinations}
-        assigned={(d['repo'],key(dict(d,path=str(Path(d['path']).parent.parent)))) for d in destinations}
+        assigned={(d['repo'],root_key(d)) for d in destinations}
         for i in sorted(fresh):
             r=repos[i]
             if not eligible(cfg,r):
@@ -72,4 +77,4 @@ def allowed(cfg,d,r):
         return False
     if d.get('last'):
         return cfg.get('sync',False)
-    return any(key(root)==key(dict(d,path=str(Path(d['path']).parent.parent))) for root in cfg['folders'])
+    return any(key(root)==root_key(d) for root in cfg['folders'])

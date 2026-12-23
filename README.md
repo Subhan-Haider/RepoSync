@@ -1,4 +1,14 @@
-# Branchport 1.4.0
+# Branchport 1.5.0
+
+## Automatically Download New Repositories
+
+Open **Settings > Automatically Download New Repositories > Configure**. Enable monitoring, choose visibility, add trusted folders and select **Save downloads**. Private projects require authorized access and safe storage. Internal projects use the private filter. Organization and fork options are additional filters. Enter comma-separated exclusions such as `demo-*, example-org/*`. Matching ignores case.
+
+Existing catalog entries are skipped. New accounts use their first successful scan as a baseline. Download existing or previously excluded projects manually. Every successful refresh checks for new access, including startup and manual refreshes. Background checks run every 1 to 1440 minutes subject to GitHub limits. Keep Branchport running in the tray and enable sign-in startup if desired.
+
+Each match gets a queued copy under owner/repository in each selected folder. Missing drives wait for the same volume. Failed transfers retry from 30 seconds up to hourly. Existing unrecognized folders and conflicts require review in Destinations. Disabling pauses automatic jobs. Re-enabling takes a fresh baseline. Folder changes apply to future discoveries. Pending jobs for removed folders stay paused.
+
+Keep copies in sync applies to automatic copies at the detection interval and respects scheduled update confirmation. Manual sync remains available. Alerts require application notifications. Inventories update in Reports after queue activity. General report settings can trigger exports independently. Locked reports retry after a minute.
 
 ## Dashboard and workspace
 
@@ -44,7 +54,7 @@ The default light theme uses bundled [Inter](src/fonts/OFL.txt). Select Dark the
 7. **Reports & exports** writes seven inventory and history files to %LOCALAPPDATA%\Branchport\Reports. Export a copy to a safe drive, especially backup-manifest.json. After reinstalling, recover a trusted manifest, reconnect GitHub, then review drive mappings. CSV and XLSX imports merge tags, category and unused owner/repository paths by known ID. They cannot restore a Git database.
 8. Exit from the tray before installing a newer build over this version. Uninstall via Windows Installed apps. Keep personal files outside the program directory. The SQLite database, reports, backup roots, repositories and shared Git credentials survive uninstall. Disconnecting stops this app using an account. Revoke OAuth in GitHub or remove shared credentials separately if needed.
 
-For portable use, copy the entire **dist\v1.4.0\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
+For portable use, copy the entire **dist\v1.5.0\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
 
 ## Data protection
 
@@ -70,6 +80,7 @@ python tests/public_ui.py
 python tests/workspace_ui.py
 python tests/integration.py
 python tests/worker_test.py
+python tests/automatic_test.py
 python src/app.py --smoke
 .\scripts\build.ps1
 ~~~
