@@ -60,6 +60,19 @@ with tempfile.TemporaryDirectory(dir='.') as root:
     db.db.close()
 
 app=QApplication([])
+class Clipboard:
+    data=None
+    def setMimeData(self,data):
+        self.data=data
+    def ownsClipboard(self):
+        return self.data is not None
+    def text(self):
+        return self.data.text() if self.data else ''
+    def clear(self):
+        self.data=None
+clip=Clipboard()
+clipboard_patch=patch('connect.QApplication.clipboard',return_value=clip)
+clipboard_patch.start()
 def until(predicate):
     limit=time.time()+5
     while not predicate() and time.time()<limit:
@@ -71,16 +84,29 @@ with patch('device.request',side_effect=[dict(error='device_flow_disabled'),dict
     dlg.show()
     until(dlg.retry.isVisible)
     dlg.retry.click()
+    def browser(url):
+        assert clip.text()==start['user_code']
+        return True
+    launched.side_effect=browser
     until(dlg.copy.isVisible)
     assert dlg.code.text()==start['user_code']
+    assert clip.text()==start['user_code']
+    assert 'Code copied' in dlg.hint.text()
+    clip.clear()
+    dlg.copy.click()
+    assert clip.text()==start['user_code']
     assert launched.call_args.args[0].toString()==device.VERIFY
     until(lambda:dlg.profile is not None)
     saved.assert_called_once_with('sample',token)
     assert not dlg.isVisible()
+    assert not clip.text()
 with patch('device.request',return_value=start),patch('connect.QDesktopServices.openUrl'),patch('vault.save') as saved:
     dlg=connect.Connect(None)
     dlg.show()
     until(dlg.copy.isVisible)
+    clip.data.setText('new clipboard contents')
     dlg.reject()
+    assert clip.text()=='new clipboard contents'
     assert dlg.stop.is_set() and not saved.called
+clipboard_patch.stop()
 print('PASS device polling, throttling, cancellation, errors, retry, verified profile, installed repositories and dialog')

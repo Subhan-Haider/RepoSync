@@ -1,10 +1,10 @@
-# Branchport 1.2.0
+# Branchport 1.2.1
 
 ## Account setup
 
 The owner of Branchport Desktop must enable **Device Flow** in [GitHub App settings](https://github.com/settings/apps) and save it. For fetching repository contents, grant **Contents → Read-only** and keep the required metadata permission. Install the app on the intended account and choose which repositories to expose. Approve pending installation permission changes if applicable. A private registration limits where the app can be installed. No webhook, redirect URI or client secret is required by this desktop flow.
 
-Click **Connect GitHub**. The verification code appears in Branchport and the default browser opens [GitHub device verification](https://github.com/login/device). Copy the code into GitHub, verify the application and approve. Never share a code or enter it for someone else's request. Cancel stops local polling. Retry starts a fresh session. After approval, Settings shows the verified profile and the queue loads repositories available to both the user and the installation. Resume if paused.
+Click **Connect GitHub**. The verification code appears in Branchport and the default browser opens [GitHub device verification](https://github.com/login/device). Branchport automatically copies each new code before opening the browser. Press Ctrl+V on GitHub, verify the application and approve. Never share a code or enter it for someone else's request. Copy Code remains available if you need to copy again. On completion or cancellation Branchport clears its own code if it is still on the clipboard. Cancel stops local polling. Retry starts a fresh session. After approval, Settings shows the verified profile and the queue loads repositories available to both the user and the installation. Resume if paused.
 
 The public client ID is in src/device.py. Device tokens are stored as generic credentials scoped to the Windows user. Expiring authorizations require reconnecting via Connect GitHub. No refresh secret is bundled. Git receives temporary HTTPS authorization in its process environment for network operations. Disconnect deletes the Branchport credential. Revoke the authorization on GitHub to invalidate it remotely. Accounts connected in 1.1 can continue using existing Git Credential Manager credentials until reconnected.
 
@@ -32,7 +32,7 @@ The default light theme uses bundled [Inter](src/fonts/OFL.txt). Select Dark the
 7. **Reports & exports** writes seven inventory and history files to %LOCALAPPDATA%\Branchport\Reports. Export a copy to a safe drive, especially backup-manifest.json. After reinstalling, recover a trusted manifest, reconnect GitHub, then review drive mappings. CSV and XLSX imports merge tags, category and unused owner/repository paths by known ID. They cannot restore a Git database.
 8. Exit from the tray before installing a newer build over this version. Uninstall via Windows Installed apps. Keep personal files outside the program directory. The SQLite database, reports, backup roots, repositories and shared Git credentials survive uninstall. Disconnecting stops this app using an account. Revoke OAuth in GitHub or remove shared credentials separately if needed.
 
-For portable use, copy the entire **dist\v1.2.0\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
+For portable use, copy the entire **dist\v1.2.1\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
 
 ## Data protection
 

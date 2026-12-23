@@ -130,7 +130,7 @@ class Window(QMainWindow,Explorer):
         self.account=label('','muted')
         rail.addWidget(self.account)
         rail.addWidget(button('Connect GitHub',self.connect_account,True))
-        rail.addWidget(label('   Branchport   ·   1.2.0','muted'))
+        rail.addWidget(label('   Branchport   ·   1.2.1','muted'))
         body=QVBoxLayout()
         body.setContentsMargins(24,25,30,18)
         body.setSpacing(16)

@@ -1,6 +1,6 @@
 """One cancelable browser authorization session per dialog."""
 import queue, threading, time
-from PySide6.QtCore import Qt,QTimer,QUrl
+from PySide6.QtCore import Qt,QTimer,QUrl,QMimeData
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication,QDialog,QLabel,QPushButton,QVBoxLayout,QHBoxLayout
 import device,vault
@@ -26,7 +26,7 @@ class Connect(QDialog):
             layout.addWidget(widget)
             return widget
         text('Connect your GitHub account','heading')
-        text('Copy this code and enter it at github.com/login/device. Review the permissions on GitHub, then return here.','muted')
+        self.hint=text('','muted')
         self.code=text('','metric')
         self.code.setAlignment(Qt.AlignCenter)
         self.code.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -51,6 +51,8 @@ class Connect(QDialog):
         self.start()
 
     def start(self):
+        self.hint.setText('Branchport will copy your code and open github.com/login/device. Review the permissions on GitHub before approving.')
+        self.hint.show()
         self.stop.set()
         self.stop=threading.Event()
         self.events=queue.Queue()
@@ -79,6 +81,11 @@ class Connect(QDialog):
     def finish(self,*args):
         self.stop.set()
         self.timer.stop()
+        if self.code.text():
+            clipboard=QApplication.clipboard()
+            if clipboard.ownsClipboard() and clipboard.text()==self.code.text():
+                clipboard.clear()
+            self.code.clear()
 
     def tick(self):
         if self.deadline:
@@ -93,6 +100,7 @@ class Connect(QDialog):
             self.code.setText(code)
             for w in (self.code,self.copy,self.open_button,self.clock):
                 w.show()
+            self.copy_code()
             self.status.setText('Waiting for approval on GitHub…')
             self.adjustSize()
             self.open_browser()
@@ -112,6 +120,7 @@ class Connect(QDialog):
 
     def fail(self,message):
         self.finish()
+        self.hint.hide()
         for w in (self.code,self.clock,self.copy,self.open_button):
             w.hide()
         self.status.setText(message)
@@ -123,5 +132,15 @@ class Connect(QDialog):
             self.status.setText('Open https://github.com/login/device in your browser.')
 
     def copy_code(self):
-        QApplication.clipboard().setText(self.code.text())
-        self.status.setText('Code copied. Approve Branchport on GitHub.')
+        if not self.deadline or time.monotonic()>=self.deadline:
+            return
+        clipboard=QApplication.clipboard()
+        data=QMimeData()
+        data.setText(self.code.text())
+        # Ask Windows to exclude the temporary code from history and cloud sync.
+        data.setData('application/x-qt-windows-mime;value="ExcludeClipboardContentFromMonitorProcessing"',bytes(4))
+        clipboard.setMimeData(data)
+        if clipboard.ownsClipboard() and clipboard.text()==self.code.text():
+            self.hint.setText('Code copied. Press Ctrl+V at github.com/login/device, then review and approve access on GitHub.')
+        else:
+            self.hint.setText('Clipboard unavailable. Type the code below at github.com/login/device or select Copy Code to retry.')

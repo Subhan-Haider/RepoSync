@@ -1,5 +1,11 @@
 # Branchport release notes
 
+## 1.2.1 — Automatic verification code copying
+
+Branchport copies each new device code before opening GitHub. Press Ctrl+V on the GitHub verification page. Copy Code remains available. Branchport requests Windows clipboard history exclusion and clears the code when the dialog finishes if the clipboard still belongs to this session.
+
+Quit earlier versions from the tray before upgrading. Device Flow must be enabled on the GitHub App. This Windows preview is unsigned.
+
 ## 1.2.0 — Browser authorization preview
 
 - Connect GitHub uses the official device flow. Copy a verification code, approve in the browser and return to Branchport. The desktop app never asks for a username or password.
