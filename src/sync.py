@@ -18,14 +18,15 @@ def owned(d):
         raise Conflict('Unrecognized folder. Choose a new destination.')
     return p
 
-def synchronize(d,r,account,remote=None,push=False,switch='',check_only=False):
+def synchronize(d,r,account,remote=None,push=False,switch='',check_only=False,token=None):
     public=r.get('imported',False)
     if public and (push or r['visibility']!='public'):
         raise Conflict('Imported repositories are public and read-only. Use an authorized account for private projects.')
     p=resolve(d)
     url=remote or 'https://github.com/'+r['name']+'.git'
     def git(*args,cwd=p):
-        return run('-c','credential.username='+account,*args,cwd=cwd,anonymous=public and not remote)
+        auth=token if args[0] in ('clone','fetch','push') else None
+        return run('-c','credential.username='+account,*args,cwd=cwd,anonymous=(public or bool(token)) and not remote,github_token=auth)
     if not p.exists():
         if d.get('first'):
             raise Conflict('Previously downloaded folder missing. Review before replacing.')

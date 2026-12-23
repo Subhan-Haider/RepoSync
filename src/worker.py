@@ -46,7 +46,7 @@ class Worker(QObject):
         t=time.time()
         interval=cfg.get('interval',0)
         for a in db.rows('account'):
-            if interval and t>=a.get('next',0):
+            if interval and t>=max(a.get('next',0),db.get('rate',a['id'],{}).get('until',0)):
                 self.add('Refresh',a['id'])
         for d in db.rows('dest'):
             if d['volume'] not in drives:
@@ -68,11 +68,19 @@ class Worker(QObject):
         elif k=='Search':
             filters=json.loads(i)
             self.results.emit(k,(filters,*public.search(db,filters)))
-        elif k in ('Connect','Refresh'):
-            if time.time()<db.get('rate',i,{}).get('until',0):
-                raise ValueError('GitHub rate limit. Waiting for reset.')
+        elif k=='Refresh':
             try:
-                github.refresh(db,i,k=='Connect')
+                if time.time()<db.get('rate',i,{}).get('until',0):
+                    raise ValueError('GitHub rate limit. Waiting for reset.')
+                github.refresh(db,i)
+                if extra and db.get('account',i).get('count')==0:
+                    self.message.emit('Choose repositories','GitHub verified your account but returned no repositories. Install Branchport Desktop on GitHub, grant Contents read access to selected repositories, then refresh.')
+            except Exception as err:
+                a=db.get('account',i)
+                if a:
+                    a['error']=str(err)
+                    db.save('account',a)
+                raise
             finally:
                 a=db.get('account',i)
                 if a:
@@ -132,6 +140,9 @@ class Worker(QObject):
                     if k=='Switch':opts['switch']=extra
                     if k=='Check' or (k=='Sync' and not extra and cfg.get('notify_only') and previous and not d['requested']):
                         opts['check_only']=True
+                    profile=db.get('account',account,{})
+                    if profile.get('device') and not r.get('imported'):
+                        opts['token']=github.access(profile)
                     synchronize(d,r,account or '',push=k=='Push',**opts)
                     if d['status']=='Update available' and old_status!=d['status']:
                         self.update_notice.emit(r['name']+' has new commits. Select Sync to update.')

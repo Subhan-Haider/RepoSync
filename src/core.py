@@ -71,11 +71,14 @@ def resolve(d):
         raise ValueError('Unsafe stored path')
     return check(Path(drive)/p.relative_to(p.anchor))
 
-def run(*args,cwd=None,stdin=None,timeout=1800,anonymous=False):
+def run(*args,cwd=None,stdin=None,timeout=1800,anonymous=False,github_token=None):
     env={k:v for k,v in os.environ.items() if not k.startswith(('GIT_','GCM_'))}
     env.update(GIT_TERMINAL_PROMPT='0',GCM_INTERACTIVE='never',GCM_CREDENTIAL_STORE='wincred')
-    if args[:3]==('credential-manager','github','login'):
-        env.pop('GCM_INTERACTIVE')
+    if github_token:
+        import base64
+        header=base64.b64encode(('x-access-token:'+github_token).encode()).decode()
+        env.update(GIT_CONFIG_COUNT='1',GIT_CONFIG_KEY_0='http.https://github.com/.extraHeader',
+                   GIT_CONFIG_VALUE_0='Authorization: Basic '+header)
     exe=Path(os.environ['ProgramFiles'])/'Git/cmd/git.exe'
     if not exe.exists():
         exe=Path(os.environ['LOCALAPPDATA'])/'Programs/Git/cmd/git.exe'
@@ -93,6 +96,8 @@ def run(*args,cwd=None,stdin=None,timeout=1800,anonymous=False):
         cwd=cwd,input=stdin or '',capture_output=True,encoding='utf8',errors='replace',
         timeout=timeout,env=env,creationflags=subprocess.CREATE_NO_WINDOW)
     if proc.returncode:
+        if github_token:
+            raise RuntimeError('GitHub transfer failed. Check your connection, app installation and Contents permission.')
         raise RuntimeError(proc.stderr.strip()[-900:] or 'Git operation failed')
     return proc.stdout.strip()
 
