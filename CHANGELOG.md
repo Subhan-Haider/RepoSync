@@ -1,5 +1,12 @@
 # Branchport release notes
 
+## 1.8.1 — Automatic software updates
+
+- New features — Discover and download signed Windows releases in the background. Choose Stable or Beta in Settings → Software Updates.
+- Improvements — Open updates from the notification center and review signed notes and installation history. Install on demand, at idle or on exit.
+- Fixes — Discard interrupted transfers before retrying and cancel deferred installation when switching channels.
+- Older builds require a one-time manual upgrade. Keep portable Data in place.
+
 ## 1.8.0 — Signed update preview
 
 - Introduce private release discovery, selective background installation and rollback for Windows x64.

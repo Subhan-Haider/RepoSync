@@ -2,6 +2,7 @@
 import base64,hashlib,json,os,platform,shutil,sys,time,urllib.request,urllib.error,urllib.parse
 from pathlib import Path
 from semver import Version
+from nacl.exceptions import BadSignatureError
 from nacl.signing import VerifyKey
 from release_key import PUBLIC_KEY
 import github
@@ -73,7 +74,7 @@ class Feed:
         return data
 
     def latest(self,beta):
-        if platform.machine().lower() not in ('amd64','x86_64') or sys.maxsize<=2**32:
+        if sys.platform!='win32' or platform.machine().lower() not in ('amd64','x86_64') or sys.maxsize<=2**32:
             raise ValueError('Windows x64 required')
         rows=[]
         for page in range(1,101):
@@ -102,14 +103,15 @@ class Feed:
             try:
                 check_file(dest,m,sig)
                 return dest,sig
-            except ValueError:
+            except (ValueError, BadSignatureError):
                 dest.unlink()
+        (root/'download.part').unlink(missing_ok=True)
         if shutil.disk_usage(root).free<m['size']*5:
             raise OSError('Insufficient space for installer and staging')
         part=root/'download.part'
         count=0
         start=time.monotonic()
-        with self.asset(FILE) as f,part.open('wb') as out:
+        with self.asset(FILE) as f,part.open('xb') as out:
             while chunk:=f.read(131072):
                 if cancel.is_set():
                     raise InterruptedError('Download interrupted')

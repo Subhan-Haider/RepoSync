@@ -136,6 +136,9 @@ class DesktopUI:
             return
         self.inbox.mark(n['id'])
         self.update_bell()
+        if n['event'] in ('version','installed'):
+            self.updates.show()
+            return
         d=self.db.get('dest',n['dest']) if n['dest'] else None
         if action=='details':
             dlg=QDialog(self)

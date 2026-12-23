@@ -33,7 +33,7 @@ class Manager(QObject):
             self.clock.start(5000)
         self.dialog=None
         self.requested=False
-        self.started=False
+        self.visible=True
 
     def log(self,state,detail=''):
         self.db.log('Update',github.VERSION,state,detail)
@@ -51,13 +51,15 @@ class Manager(QObject):
                 self.install=True
                 self.w.quit()
             else:
-                self.status='Waiting for active tasks to finish'
+                self.status='Waiting for active tasks to finish. Resume any paused queue.'
             return
         if not hold and self.cfg.get('check',True) and time.time()>=self.next and self.db.rows('account'):
             self.check()
 
     def check(self,download=False,now=False):
         if self.running or self.stop.is_set():
+            return
+        if self.install:
             return
         self.running=True
         self.requested=now
@@ -85,6 +87,7 @@ class Manager(QObject):
         self.running=False
         m,package,error=result
         if error:
+            self.package=None
             self.errors+=1
             self.next=time.time()+min(3600,60*2**min(6,self.errors-1))
             self.status=error
@@ -93,6 +96,8 @@ class Manager(QObject):
         self.errors=0
         self.next=time.time()+self.cfg.get('hours',6)*3600
         self.release,self.package=m,package
+        if m:
+            self.cfg['notes']=m['notes']
         self.cfg['last']=datetime.now().strftime('%Y-%m-%d %H:%M')
         self.cfg['latest']=m['version'] if m else github.VERSION
         if m and self.cfg.get('available',True) and self.cfg.get('announced')!=m['version']:
@@ -158,12 +163,13 @@ class Manager(QObject):
         layout.addLayout(grid)
         def save(key,value):
             self.cfg[key]=value
-            self.db.save('updates',self.cfg)
             if key=='beta':
+                self.install=False
                 self.release=self.package=None
                 self.cfg.pop('latest',None)
                 self.next=0
                 self.status='Channel changed. Check for updates.'
+            self.db.save('updates',self.cfg)
             if key in ('hours','check','download','auto'):
                 self.next=0
         for i,(key,title,default) in enumerate([
@@ -202,7 +208,11 @@ class Manager(QObject):
         control(row,'View Release Notes',lambda:switch(False))
         control(row,'View Update History',lambda:switch(True))
         row.addStretch()
-        control(row,'Remind Me Later',lambda:(save('later',time.time()+86400),dlg.accept()))
+        def later():
+            self.install=self.requested=False
+            save('later',time.time()+86400)
+            dlg.accept()
+        control(row,'Remind Me Later',later)
         control(row,'Close',dlg.accept)
         def refresh():
             m=self.release or {}
@@ -217,7 +227,7 @@ class Manager(QObject):
             download.setEnabled(bool(m and not self.package and not self.running))
             install.setEnabled(bool(m and not self.running))
             install.setText('Restart and Install' if self.package else 'Update Now')
-            text=m.get('notes','No newer compatible release found yet.')
+            text=m.get('notes',self.cfg.get('notes','No release notes available yet.'))
             if history[0]:
                 with self.db.lock:
                     text='\n'.join('   '.join(row) for row in self.db.db.execute("select time,name,status,detail from events where kind='Update' order by rowid desc")) or 'No update history yet.'
