@@ -25,8 +25,13 @@ with tempfile.TemporaryDirectory(dir='.',ignore_cleanup_errors=True) as tmp:
     base=dict(id='disk',**location(root))
     b=backup(db,ds[0],base)
     commit(src,'second')
+    imported=dict(r,imported=True,visibility='public',accounts=[])
+    synchronize(ds[0],imported,'',str(src),check_only=True)
+    assert ds[0]['status']=='Update available' and ds[0]['behind']==1
+    assert (owned(ds[0])/'README.md').read_text()=='first'
+    print('check-only kept the previous working tree')
     for d in ds:
-        synchronize(d,r,'test',str(src))
+        synchronize(d,imported,'',str(src))
         assert (owned(d)/'README.md').read_text()=='second'
     print('two copies fast forwarded')
     p=owned(ds[0])
