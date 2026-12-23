@@ -1,0 +1,53 @@
+# Branchport 1.0.0
+
+Windows x64 desktop repository manager. Local build for evaluation. No AI features. See [verification and gaps](TESTS.md) before using with important repositories.
+
+## Installation
+
+1. Run **dist\Branchport-Setup.exe**. This is an unsigned local build. The per-user installer targets %LOCALAPPDATA%\Programs\Branchport and registers Desktop and Start Menu shortcuts. It requires .NET Framework 4.8 and Git for Windows x64 with Git Credential Manager in a standard installation folder. If Git is missing, Setup offers to run winget with consent. Python and Qt are packaged. Git is a separate prerequisite.
+2. Open **Connect GitHub**, type your GitHub username and complete Git Credential Manager's browser sign-in. Check the permissions GitHub displays. Organization policies and SSO can restrict access. Use **Repositories → Refresh GitHub** after authorizing additional repositories.
+3. Select rows with Ctrl or Shift, or filter and select all. Choose **Download selected** and a root such as D:\Projects. Each destination is rooted at owner\repository. Repeat for other drives. Existing folders are skipped. Use **Destinations** to manage copies or inspect Git data.
+4. **Synchronization** starts in manual mode. Set the interval and apply it to enable polling. Times are measured from job completion. **Pause** holds the queue after the current operation. Account refresh runs at most once every five minutes during automatic polling. Background work requires a signed-in Windows session. Minimize and close hide the window. Use the tray menu to exit.
+5. If a copy needs review, select it under **Synchronization** and use **Review changes**. Inspect files, commit or move edits, and reconcile divergent branches in your Git tool. Select the default branch before retrying. Default sync fetches and fast-forwards only. Push is opt-in in Settings and requires confirmation for each operation.
+6. **Backup & recovery** accepts multiple roots. Choose a folder outside all working copies. Run **Back up all** after downloading or choose an interval in hours. Zero keeps all versions. Positive limits expire older verified bundles per destination and backup root after successful backup. Verify regularly. Compare shows Git reference differences. Restore clones to a new Restored-ID folder with the local bundle as its origin. Review it before reconnecting to GitHub.
+7. **Reports & exports** writes seven inventory and history files to %LOCALAPPDATA%\Branchport\Reports. Export a copy to a safe drive, especially backup-manifest.json. After reinstalling, recover a trusted manifest, reconnect GitHub, then review drive mappings. CSV and XLSX imports merge tags, category and unused owner/repository paths by known ID. They cannot restore a Git database.
+8. Exit from the tray before installing a newer build over this version. Uninstall via Windows Installed apps. Keep personal files outside the program directory. The SQLite database, reports, backup roots, repositories and shared Git credentials survive uninstall. Disconnecting stops this app using an account. Revoke OAuth in GitHub or remove shared credentials separately if needed.
+
+For portable use, copy the entire **dist\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
+
+## Data protection
+
+Backups contain committed Git objects and references. They exclude working changes, ignored files, LFS payloads, separate submodule repositories and Git settings. Keep separate file backups. Reports, database and bundles can contain private information and are unencrypted. Use protected folders. Only import manifests from your own trusted backups. Only manage trusted checkouts and Git configurations. A removable volume ID helps match drives and does not authenticate media.
+
+The app records ownership under .git\branchport-id and checks origin, volume and working state. Existing folder mappings cannot be adopted without the marker. Changing a mapping creates another clone and leaves the old files. A failed clone can leave a .branchport-* staging directory. Inspect before removing anything manually.
+
+## Development
+
+Use Windows x64, Python 3.14, Git for Windows and the Windows .NET Framework C# compiler. The Qt desktop toolkit supplies native folder dialogs, Windows tray integration and a desktop event loop. SQLite WAL stores metadata and history. Git runs in a serial worker outside the UI thread. Windows volume GUIDs come from kernel32. Git Credential Manager handles OAuth. The app retrieves credentials transiently for HTTPS API calls and does not store tokens in SQLite.
+
+Run from the project root in PowerShell.
+
+~~~powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python src/app.py
+python tests/catalog.py
+python tests/integration.py
+python tests/worker_test.py
+python src/app.py --smoke
+.\scripts\build.ps1
+~~~
+
+The build replaces generated files under dist\Branchport. Keep portable user data elsewhere before rebuilding. Source modules are under src. app.py contains Qt views and actions, worker.py the queue and schedules, github.py the account catalog, sync.py Git safeguards, core.py storage and Windows helpers, backup.py bundle operations and reports.py import/export. scripts\Setup.cs contains the installer. The build uses PyInstaller in directory mode and embeds the compressed distribution into Setup.
+
+## Publishing a Windows release
+
+Download the installer and SHA256SUMS.txt from [GitHub Releases](https://github.com/Subhan-Haider/Branchport/releases). Compare the checksum with the output of `Get-FileHash .\Branchport-Setup.exe -Algorithm SHA256` before installing.
+
+1. Update VERSION, the displayed app version in src/app.py, installer version strings and assembly metadata in scripts/Setup.cs, and CHANGELOG.md.
+2. Run the tests and build above, then run `.\scripts\verify-release.ps1` to extract the packaged installer and smoke-test the desktop application.
+3. Commit the reviewed changes and push main. Publish a GitHub Release against that commit with a tag matching VERSION prefixed by v, such as v1.0.0.
+4. The Windows release workflow checks out that tag, runs the tests, builds and smoke-tests Setup, and uploads Branchport-Setup.exe and SHA256SUMS.txt. Check Actions before distributing binaries. A manual workflow run can rebuild an existing release and replace those two assets.
+
+Keep build and dist out of Git. GitHub provides the source archives for each tag. This private project uses the [Apache License 2.0](LICENSE). Dependencies retain their respective licenses.
