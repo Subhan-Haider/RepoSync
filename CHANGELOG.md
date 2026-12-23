@@ -1,5 +1,9 @@
 # Branchport release notes
 
+## 1.7.6 — Windows appearance
+
+- Follow Windows app colors automatically by default. Select Light or Dark in Settings to override.
+
 ## 1.7.5 — Dark theme
 
 - Apply and remember theme changes immediately. Improve contrast for controls, icons, menus and notification text.

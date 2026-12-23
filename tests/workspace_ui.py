@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
         assert w.event_count.text().startswith('0 of 2')
         w.event_search.clear()
         for dark in (True,False):
-            w.flags['dark'].setChecked(dark)
+            w.theme_mode.setCurrentIndex(2 if dark else 1)
             app.processEvents()
             assert db.get('config',1)['dark']==dark
             assert (w.search.palette().base().color().lightness()<130)==dark
@@ -48,6 +48,14 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
                     assert w.stack.currentIndex()==i
                     assert w.sync_all.isHidden()==(i not in (0,3))
                     assert all(action.isHidden()==(key!=i) for key,action in w.page_buttons.items())
+        from unittest.mock import patch
+        with patch('app.winreg.QueryValueEx',return_value=(0,4)),patch('app.winreg.OpenKey'):
+            w.theme_mode.setCurrentIndex(0)
+            assert w.cfg['dark'] and db.get('config',1)['theme']=='system'
+            with patch('app.winreg.QueryValueEx',return_value=(1,4)):
+                w.system_theme_changed()
+                app.processEvents()
+                assert not w.cfg['dark']
         print('PASS ten pages, light/dark, two sizes, dashboard values and filters')
     finally:
         w.worker.stop=True

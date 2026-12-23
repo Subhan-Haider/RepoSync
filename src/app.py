@@ -244,7 +244,8 @@ class Window(QMainWindow,Explorer,DesktopUI):
             9:button('Save settings',self.save,True)}
         for action in self.page_buttons.values():header.addWidget(action)
         self.setup_desktop(header)
-        self.flags['dark'].toggled.connect(self.change_theme)
+        self.theme_mode.currentIndexChanged.connect(self.change_theme)
+        QApplication.styleHints().colorSchemeChanged.connect(self.system_theme_changed)
         self.theme_icons=[(collapse,'M3 4h18v16H3z M9 4v16'),(quick,library.SEARCH),
                           (publishing,'M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5')]
         self.sync_all.setIcon(library.icon(library.REFRESH,'white'))
@@ -465,13 +466,19 @@ class Window(QMainWindow,Explorer,DesktopUI):
         v.addLayout(prefs)
         self.flags={}
         for title,symbol,options in [
-            ('Application',9,[('dark','Dark theme',False)]),
+            ('Application',9,[]),
             ('Repositories',1,[('reports','Update reports automatically',True),('notify_only','Ask before applying scheduled updates',False),('push','Allow pushes with confirmation',False)])]:
             panel=ui.card(prefs,title,symbol)
             if title=='Application':
                 row(panel,button('Background && Startup',self.configure_background),button('Notifications',lambda:Preferences(self).exec()))
                 self.background_state=label('','muted')
                 panel.addWidget(self.background_state)
+                self.theme_mode=library.FilterBox()
+                self.theme_mode.setAccessibleName('Theme')
+                for text,value in [('Use Windows setting','system'),('Light','light'),('Dark','dark')]:
+                    self.theme_mode.addItem(text,value)
+                self.theme_mode.setCurrentIndex(max(0,self.theme_mode.findData(self.cfg.get('theme','system'))))
+                row(panel,label('Theme','body'),None,self.theme_mode)
             for key,text,default in options:
                 box=ui.Toggle(text)
                 box.setChecked(self.cfg.get(key,default))
@@ -480,7 +487,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         prefs.setStretch(0,1)
         prefs.setStretch(1,1)
         self.tray_update()
-        row(v,label('Branchport   ·   1.7.5','muted'),None,button('Quit Branchport',self.quit))
+        row(v,label('Branchport   ·   1.7.6','muted'),None,button('Quit Branchport',self.quit))
         v.addStretch()
 
     def configure_background(self):
@@ -567,6 +574,8 @@ class Window(QMainWindow,Explorer,DesktopUI):
     def nativeEvent(self,eventType,message):
         from ctypes.wintypes import MSG
         msg=MSG.from_address(int(message))
+        if msg.message==0x1A and hasattr(self,'theme_mode'):
+            self.system_theme_changed()
         if msg.message==0x218 and msg.wParam in (7,18) and hasattr(self,'worker'):
             if self.cfg.get('resume',True):
                 self.worker.wake.set()
@@ -609,14 +618,28 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.dest.viewport().update()
         self.dest.itemSelectionChanged.emit()
 
-    def change_theme(self,dark):
-        self.cfg['dark']=dark
-        self.db.save('config',self.cfg)
+    def change_theme(self,*args):
+        self.cfg['theme']=self.theme_mode.currentData()
         self.theme()
+        self.db.save('config',self.cfg)
         self.status.setText('Theme saved')
 
+    def system_theme_changed(self,*args):
+        if self.theme_mode.currentData()=='system':
+            QTimer.singleShot(0,self.theme)
+
     def theme(self):
-        light=not self.cfg.get('dark',False)
+        mode=self.theme_mode.currentData()
+        dark=mode=='dark'
+        if mode=='system':
+            dark=QApplication.styleHints().colorScheme()==Qt.ColorScheme.Dark
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as key:
+                    dark=winreg.QueryValueEx(key,'AppsUseLightTheme')[0]==0
+            except OSError:
+                pass
+        self.cfg['dark']=dark
+        light=not dark
         design.apply(self,light)
         from inbox_ui import BELL
         color='#606B7B' if light else '#BEC9D9'
