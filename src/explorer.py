@@ -56,10 +56,7 @@ class Explorer:
         ui.bind(self.found,(add,0),(download,0),(open_link,1))
 
     def notify_update(self,text):
-        self.db.log('Notification','Repository','Update',text)
         self.status.setText(text)
-        if self.cfg.get('notify',True):
-            self.tray.showMessage('Branchport',text)
 
     def import_url(self):
         url,ok=QInputDialog.getText(self,'Import Repository','Public GitHub URL')
@@ -73,6 +70,7 @@ class Explorer:
         filters=dict(page=1,name=self.query.text().strip(),language=self.language.text().strip(),
                      topic=self.topic.text().strip(),stars=self.stars.value(),since=since,
                      sort=['','stars','forks','updated'][self.order.currentIndex()])
+        self.about.setText('Searching GitHub…')
         self.worker.add('Search',json.dumps(filters))
 
     def turn(self,delta):

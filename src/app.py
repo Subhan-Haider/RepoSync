@@ -1,3 +1,6 @@
+from desktop_ui import DesktopUI
+from inbox_ui import Preferences
+import design
 import background
 from background_ui import BackgroundSettings
 from auto_settings import DownloadSettings,TITLE
@@ -63,9 +66,12 @@ class Grid(QTableWidget):
             self.setColumnWidth(j,220 if j==0 else 145)
     def paintEvent(self,event):
         super().paintEvent(event)
+        if getattr(self,'loading',False) and not self.rowCount():
+            design.skeleton(self.viewport())
+            return
         if getattr(self,'empty','') and (not self.rowCount() or getattr(self,'no_matches',False)):
             p=QPainter(self.viewport())
-            p.setPen(QColor('#8491a4'))
+            p.setPen(self.palette().placeholderText().color())
             rect=self.viewport().rect()
             if rect.height()>115 and hasattr(self,'empty_icon'):
                 self.empty_icon.paint(p,rect.center().x()-14,rect.center().y()-33,28,28)
@@ -76,6 +82,9 @@ class Grid(QTableWidget):
     def ids(self):
         return [self.item(i.row(),0).data(Qt.UserRole) for i in self.selectionModel().selectedRows() if not self.isRowHidden(i.row())]
     def fill(self,rows):
+        if rows==getattr(self,'last_rows',None):
+            return
+        self.last_rows=rows
         chosen=set(self.ids())
         self.setSortingEnabled(False)
         self.clearSelection()
@@ -91,7 +100,7 @@ class Grid(QTableWidget):
                 if key in chosen:item.setSelected(True)
         self.setSortingEnabled(True)
 
-class Window(QMainWindow,Explorer):
+class Window(QMainWindow,Explorer,DesktopUI):
     def __init__(self,db):
         super().__init__()
         self.db=db
@@ -103,7 +112,8 @@ class Window(QMainWindow,Explorer):
         self.worker.finished.connect(QApplication.quit)
         self.setWindowTitle('Branchport   /   Repository manager')
         self.resize(1330,830)
-        self.setMinimumSize(1080,700)
+        self.setMinimumSize(760,500)
+        self.resize(self.size().boundedTo(self.screen().availableGeometry().size()-QSize(20,50)))
         pix=QPixmap(64,64)
         pix.fill(Qt.transparent)
         painter=QPainter(pix)
@@ -140,22 +150,30 @@ class Window(QMainWindow,Explorer):
         self.tray.setContextMenu(self.menu)
         self.tray.activated.connect(lambda reason:self.reveal() if reason==QSystemTrayIcon.Trigger else None)
         self.tray.show()
-        self.worker.downloaded.connect(self.download_notice)
+
         root=QWidget()
-        self.setCentralWidget(root)
+        scroll=QScrollArea()
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(root)
+        self.setCentralWidget(scroll)
         layout=QHBoxLayout(root)
         layout.setContentsMargins(0,0,0,0)
-        sidebar=QFrame()
+        self.sidebar=sidebar=QFrame()
         sidebar.setObjectName('rail')
-        sidebar.setFixedWidth(206)
+        sidebar.setFixedWidth(198)
+        sidebar.setVisible(not self.cfg.get("collapsed",False))
         layout.addWidget(sidebar)
         rail=QVBoxLayout(sidebar)
-        rail.setContentsMargins(15,25,15,20)
+        rail.setContentsMargins(12,18,12,14)
         mark=QLabel()
         mark.setPixmap(pix.scaled(34,34,Qt.KeepAspectRatio,Qt.SmoothTransformation))
         row(rail,mark,label('Branchport','brand'),None)
-        rail.addSpacing(25)
-        rail.addWidget(label('   WORKSPACE','muted'))
+        rail.addSpacing(12)
+        quick=button('Quick search   Ctrl+K',self.palette_search)
+        quick.setIcon(library.icon(library.SEARCH))
+        rail.addWidget(quick)
+        rail.addSpacing(8)
         self.nav=QListWidget()
         names=['Dashboard','Repositories','Synchronization','Destinations','USB & drives','Backup & recovery','Reports & exports','Activity history','Settings']
         names.insert(2,'Explore GitHub')
@@ -163,7 +181,12 @@ class Window(QMainWindow,Explorer):
         self.nav.setIconSize(QSize(17,17))
         self.nav.setFrameShape(QFrame.NoFrame)
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav.setMinimumHeight(210)
         rail.addWidget(self.nav)
+        publishing=button('Publishing center',self.publish_center)
+        publishing.setIcon(library.icon('M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5'))
+        publishing.setToolTip('Review and publish branch commits  ·  Ctrl+Shift+P')
+        rail.addWidget(publishing)
         self.account=ProfileButton(self)
         self.account.clicked.connect(lambda: webbrowser.open('https://github.com/'+self.account.account_id))
         rail.addWidget(self.account)
@@ -171,10 +194,10 @@ class Window(QMainWindow,Explorer):
         self.sign_out=button('Log out',lambda:self.disconnect(self.account.account_id))
         rail.addWidget(self.sign_in)
         rail.addWidget(self.sign_out)
-        rail.addWidget(label('   Branchport   ·   1.6.0','muted'))
+
         body=QVBoxLayout()
-        body.setContentsMargins(24,25,30,18)
-        body.setSpacing(16)
+        body.setContentsMargins(20,17,20,12)
+        body.setSpacing(12)
         layout.addLayout(body,1)
         self.title=label('Dashboard','heading')
         self.pauser=button('Pause',self.pause)
@@ -183,8 +206,13 @@ class Window(QMainWindow,Explorer):
         self.import_button=button('+  Import Repository',self.import_url)
         self.download_button=button('Download',self.download,True)
         self.download_button.setIcon(library.icon(library.DOWNLOAD,'white'))
-        header=row(body,self.title,self.library_count,None,self.pauser,self.sync_all,self.import_button,self.download_button)
+        collapse=button('',self.toggle_sidebar)
+        collapse.setIcon(library.icon('M3 4h18v16H3z M9 4v16'))
+        collapse.setAccessibleName('Toggle navigation')
+        collapse.setToolTip('Toggle navigation  ·  Ctrl+B')
+        header=row(body,collapse,self.title,self.library_count,None,self.pauser,self.sync_all,self.import_button,self.download_button)
         self.stack=QStackedWidget()
+        self.stack.setMinimumSize(806,478)
         body.addWidget(self.stack,1)
         self.status=label('Ready','muted')
         self.bar=QProgressBar()
@@ -201,6 +229,7 @@ class Window(QMainWindow,Explorer):
             7:button('Generate reports',lambda:self.worker.add('Export',str(self.db.root/'Reports')),True),
             9:button('Save settings',self.save,True)}
         for action in self.page_buttons.values():header.addWidget(action)
+        self.setup_desktop(header)
         self.sync_all.setIcon(library.icon(library.REFRESH,'white'))
         self.nav.currentRowChanged.connect(self.page_actions)
         explore=self.stack.widget(9)
@@ -215,7 +244,7 @@ class Window(QMainWindow,Explorer):
         self.stack.addWidget(w)
         v=QVBoxLayout(w)
         v.setContentsMargins(0,0,0,0)
-        v.setSpacing(13)
+        v.setSpacing(10)
         if desc:v.addWidget(label(desc,'muted'))
         return v
     def grid(self,v,headers):
@@ -257,17 +286,19 @@ class Window(QMainWindow,Explorer):
         self.select_visible.setCursor(Qt.PointingHandCursor)
         self.select_visible.clicked.connect(self.select_rows)
         self.selection_note=label('','muted')
+        self.reset_filters=button('Reset filters',lambda:(self.search.clear(),self.group.setCurrentIndex(0),self.visibility.setCurrentIndex(0)))
         self.more=QPushButton('Actions')
         self.more.setCursor(Qt.PointingHandCursor)
         self.actions_menu=QMenu(self.more)
         self.more.setMenu(self.actions_menu)
         self.columns=QPushButton('Columns')
         self.columns.setCursor(Qt.PointingHandCursor)
-        row(v,self.select_visible,self.selection_note,None,self.columns,self.more)
+        row(v,self.select_visible,self.selection_note,None,self.reset_filters,self.columns,self.more)
         self.repos=self.grid(v,'Owner / name|Visibility|Language|Copies|Size KiB|Updated|Default branch|Category|Tags|Description|Source|Favorite|License')
         library.configure(self.repos)
         self.columns.setMenu(library.columns_menu(self.repos,self.columns))
-        self.single_actions=[]
+        self.single_actions=[self.actions_menu.addAction('Repository details',lambda:self.details(self.selected(self.repos)))]
+        self.repos.setToolTip('Double-click a repository for details. Right-click for actions.')
         for title,fn in [('Favorite / unfavorite',lambda:self.toggle_flag('favorite')),
                          ('Archive / unarchive',lambda:self.toggle_flag('local_archive')),
                          ('Categorize',self.categorize),('Open on GitHub',self.browse),
@@ -323,7 +354,8 @@ class Window(QMainWindow,Explorer):
         arrival.addWidget(label('With scheduled sync enabled, Branchport recognizes a returning drive even when its letter changes.','muted'))
         self.drive_summary=label('','muted')
         row(v,label('Storage volumes','section'),None,self.drive_summary)
-        self.disks=self.grid(v,'Mount|State|Copies|Free GiB|Volume ID')
+        self.disks=self.grid(v,'Mount|State|Copies|Free GiB|Capacity GiB|Volume ID')
+        self.disks.cellDoubleClicked.connect(lambda *_:self.open_drive())
 
         v=self.page('')
         forget=button('Forget folder',self.forget)
@@ -354,6 +386,8 @@ class Window(QMainWindow,Explorer):
         v=self.page('')
         reports=ui.card(v,'Repository inventory',7)
         reports.addWidget(label('Generate CSV, Excel and JSON inventories with activity logs and a backup manifest.','muted'))
+        self.report_summary=label('','muted')
+        reports.addWidget(self.report_summary)
         self.report_path=QLineEdit(str(self.db.root/'Reports'))
         self.report_path.setReadOnly(True)
         self.report_path.setCursorPosition(0)
@@ -417,7 +451,7 @@ class Window(QMainWindow,Explorer):
             ('Repositories',1,[('reports','Update reports automatically',True),('notify_only','Ask before applying scheduled updates',False),('push','Allow pushes with confirmation',False)])]:
             panel=ui.card(prefs,title,symbol)
             if title=='Application':
-                panel.addWidget(button('Background && Startup',self.configure_background))
+                row(panel,button('Background && Startup',self.configure_background),button('Notifications',lambda:Preferences(self).exec()))
                 self.background_state=label('','muted')
                 panel.addWidget(self.background_state)
             for key,text,default in options:
@@ -428,7 +462,7 @@ class Window(QMainWindow,Explorer):
         prefs.setStretch(0,1)
         prefs.setStretch(1,1)
         self.tray_update()
-        row(v,label('Branchport   ·   1.6.0','muted'),None,button('Quit Branchport',self.quit))
+        row(v,label('Branchport   ·   1.7.0','muted'),None,button('Quit Branchport',self.quit))
         v.addStretch()
 
     def configure_background(self):
@@ -453,19 +487,6 @@ class Window(QMainWindow,Explorer):
     def open_page(self,index):
         self.nav.setCurrentRow(index)
         self.reveal()
-
-    def view_notifications(self):
-        self.reveal()
-        dialog=QDialog(self)
-        dialog.setWindowTitle('Notifications')
-        dialog.resize(760,380)
-        layout=QVBoxLayout(dialog)
-        grid=self.grid(layout,'Time|Result|Details')
-        grid.empty='No recent notifications.'
-        grid.fill([(i,t,state,name+'  '+detail) for i,(t,kind,name,state,detail) in enumerate(self.db.history())
-                   if kind in ('Notification','Background') or state in ('Failed','Retry')])
-        dialog.exec()
-        dialog.deleteLater()
 
     def view_jobs(self):
         self.reveal()
@@ -544,11 +565,6 @@ class Window(QMainWindow,Explorer):
             self.refresh_download_state()
             self.status.setText('Automatic download settings saved')
 
-    def download_notice(self,text):
-        self.db.log('Notification','Repository','Downloaded',text)
-        if self.cfg.get('notify',True):
-            self.tray.showMessage('Repository downloaded',text)
-
     def filter_events(self,*args):
         term=self.event_search.text().casefold().strip()
         count=0
@@ -577,64 +593,7 @@ class Window(QMainWindow,Explorer):
 
     def theme(self):
         light=not self.cfg.get('dark',False)
-        bg,rail,card,ink,muted,line,alt=('#FFFFFF','#F7F8FA','#FFFFFF','#202124','#777F89','#E8EAED','#FAFAFA') if light else ('#10131b','#151925','#1b2030','#edf1ff','#a0adc7','#2b3348','#1d2435')
-        selected='#EAF0FD' if light else '#253857'
-        emphasis='#315DAE' if light else '#B1CDFF'
-        app_palette=QApplication.style().standardPalette()
-        for role,color in [(QPalette.Window,bg),(QPalette.WindowText,ink),(QPalette.Text,ink),
-                           (QPalette.Base,card),(QPalette.Button,card),(QPalette.ButtonText,ink),
-                           (QPalette.Highlight,'#4778DB'),(QPalette.HighlightedText,'#ffffff')]:
-            app_palette.setColor(role,QColor(color))
-        QApplication.setPalette(app_palette)
-        for index,path in enumerate(library.PATHS):
-            self.nav.item(index).setIcon(library.icon(path,muted))
-        QApplication.instance().setStyleSheet(f'''
-        QWidget {{color:{ink}; font:10pt "Inter";background:{bg}}}
-        QFrame#rail,QListWidget,QMenu {{background:{rail};border:none}}
-        QLabel,QCheckBox {{background:transparent}}
-        QFrame#rail {{border-right:1px solid {line}}}
-        QPushButton:disabled {{color:{muted};background:{alt}}}
-        QScrollBar:horizontal {{height:10px;background:{alt}}}
-        QScrollBar:vertical {{width:10px;background:{alt}}}
-        QScrollBar::handle {{background:{line};border-radius:4px;min-width:25px;min-height:25px}}
-        QScrollBar::add-line,QScrollBar::sub-line {{width:0;height:0}}
-        QLabel#brand,QLabel#section {{font-size:12pt;font-weight:650}}
-        QLabel#metric,QLabel#heading {{font-size:17pt;font-weight:650}}
-        QLabel#muted {{color:{muted};font-size:9.5pt}}
-        QFrame#card,QTableWidget,QTextEdit,QLineEdit,QComboBox,QSpinBox,QPushButton {{
-          background:{card};border:1px solid {line};border-radius:6px;padding:6px;alternate-background-color:{alt}}}
-        QTableWidget {{padding:0px}}
-        QPushButton {{padding:6px 10px;font-weight:500}}
-        QPushButton#identity {{background:transparent;border:none;text-align:left;padding:6px 3px}}
-        QPushButton#identity:hover {{background:{selected}}}
-        QPushButton:hover,QMenu::item:selected {{background:{selected};color:{emphasis}}}
-        QPushButton#primary {{background:#4778DB;color:white;border:none}}
-        QPushButton#primary:disabled {{background:{selected};color:{muted}}}
-        QPushButton::menu-indicator {{subcontrol-position:right center;right:6px}}
-        QPushButton:has-menu {{padding-right:22px}}
-        QMenu {{padding:5px;border:1px solid {line}}}
-        QMenu::item {{padding:7px 22px 7px 28px}}
-        FilterBox::drop-down {{border:0;width:22px}}
-        FilterBox {{padding-right:20px}}
-        QLineEdit:focus,QComboBox:focus {{border-color:#4778DB}}
-        QListWidget {{outline:0}}
-        QPushButton#primary:hover {{background:#3967BD}}
-        QListWidget::item {{padding:9px 10px;margin:1px;border-radius:7px}}
-        QListWidget::item:selected,QTableWidget::item:selected {{background:{selected};color:{emphasis}}}
-        QListWidget::item:hover:!selected {{background:{card}}}
-        QHeaderView::section {{background:{alt};color:{muted};border:none;padding:7px;text-align:left}}
-        QTableWidget::item {{padding-left:6px;border-bottom:1px solid {line}}}
-        QProgressBar {{background:{alt};color:{ink};border-radius:4px;text-align:center}}
-        QProgressBar::chunk {{background:#4778DB;border-radius:4px}}
-        QLabel#body {{font-weight:500}}
-        QFrame#card {{border-radius:10px}}
-        QFrame#card QLabel {{background:transparent}}
-        QCheckBox {{spacing:8px;min-height:22px}}
-        QCheckBox::indicator {{width:16px;height:16px}}
-        QLineEdit,QSpinBox,FilterBox {{min-height:19px}}
-        QTableWidget {{outline:none}}
-        QMenu::item {{padding:7px 22px}}
-        ''')
+        design.apply(self,light)
     def render(self):
         db=self.db
         rs={r['id']:r for r in db.rows('repo')}
@@ -663,6 +622,7 @@ class Window(QMainWindow,Explorer):
         cutoff=(datetime.now().astimezone()-timedelta(days=30)).isoformat()
         recent={d['repo'] for d in ds if d.get('first','') >= cutoff}
         self.membership={i:self.groups(r,active,recent) for i,r in rs.items()}
+        self.search_index={i:' '.join(str(r.get(field,'') or '') for field in ('name','language','category','tags','description')).casefold() for i,r in rs.items()}
         self.repos.blockSignals(True)
         self.repos.fill([(i,r['name'],r['visibility'] if active.intersection(r['accounts']) or r.get('imported') else 'Unavailable',
             r['language'],counts.get(i,0),r['size'],r['updated'],r['default'],r.get('category',''),r.get('tags',''),r['description'],
@@ -681,9 +641,13 @@ class Window(QMainWindow,Explorer):
         self.versions.fill([(b['id'],rs[b['repo']]['name'],b['date'],round(b['size']/1048576,3),state(b),display(b)) for b in bs])
         disks=[]
         for key in drives.keys()|{d['volume'] for d in ds+bases}:
-            try:free=str(round(shutil.disk_usage(drives[key]).free/2**30,1))
+            capacity='—'
+            try:
+                usage=shutil.disk_usage(drives[key])
+                free=str(round(usage.free/2**30,1))
+                capacity=str(round(usage.total/2**30,1))
             except (OSError,KeyError):free='—'
-            disks.append((key,drives.get(key,'—'),'Online' if key in drives else 'Offline',sum(d['volume']==key for d in ds),free,key))
+            disks.append((key,drives.get(key,'—'),'Online' if key in drives else 'Offline',sum(d['volume']==key for d in ds),free,capacity,key))
         self.disks.fill(disks)
         events=[(i,*x) for i,x in enumerate(db.history())]
         self.events.fill(events)
@@ -698,6 +662,10 @@ class Window(QMainWindow,Explorer):
         self.filter_events()
         self.filter_destinations()
         self.drive_summary.setText(f'{len(drives)} online   ·   {len(disks)-len(drives)} offline')
+        files=[self.db.root/'Reports'/('repositories.'+ext) for ext in ('csv','xlsx','json')]
+        available=[f for f in files if f.is_file()]
+        self.report_summary.setText('No inventory yet. Choose Generate reports to create one.' if not available else
+            f'{len(available)} of 3 formats saved    ·    Last export '+datetime.fromtimestamp(max(f.stat().st_mtime for f in available)).strftime('%b %d, %Y  %H:%M'))
         self.overview.render(rs,ds,bs,drives)
 
     def filter(self,*args):
@@ -706,7 +674,8 @@ class Window(QMainWindow,Explorer):
         vis=['All','public','private','internal','Multiple copies','Unavailable'][self.visibility.currentIndex()]
         for i in range(g.rowCount()):
             ok=vis in ('All',g.item(i,1).text()) or vis=='Multiple copies' and int(g.item(i,3).text())>1
-            g.setRowHidden(i,not self.membership[g.item(i,0).data(Qt.UserRole)][self.group.currentIndex()] or not ok or not any(term in g.item(i,j).text().casefold() for j in [0,2,7,8,9]))
+            g.setRowHidden(i,not self.membership[g.item(i,0).data(Qt.UserRole)][self.group.currentIndex()] or not ok or term not in self.search_index[g.item(i,0).data(Qt.UserRole)])
+        self.reset_filters.setVisible(bool(term or self.group.currentIndex() or self.visibility.currentIndex()))
         self.visible_rows=sum(not g.isRowHidden(i) for i in range(g.rowCount()))
         self.library_count.setText(f'{self.visible_rows:,} of {g.rowCount():,}' if self.visible_rows!=g.rowCount() else f'{g.rowCount():,}')
         self.empty_note.setText('No matches. Try another search or filter.' if g.rowCount() else 'Connect GitHub or import a repository to get started.')
@@ -745,12 +714,13 @@ class Window(QMainWindow,Explorer):
 
     def progress(self,title,n,total):
         self.status.setText(title[:75])
+        if not total and self.isVisible():self.render()
         self.bar.setVisible(bool(total))
         self.bar.setRange(0,max(total,1))
         self.bar.setValue(n if total else 1)
-        if not total and self.cfg.get('notify',True) and not self.isVisible():
-            self.db.log('Notification','Queue','Finished',title)
-            self.tray.showMessage('Branchport',title+'. Check Activity history for results.')
+        self.status.setToolTip(title)
+        self.found.loading=bool(total and title.startswith('Search '))
+        self.found.viewport().update()
     def show_text(self,title,text):
         dialog=QDialog(self)
         dialog.setAttribute(Qt.WA_DeleteOnClose)
@@ -787,6 +757,7 @@ class Window(QMainWindow,Explorer):
             if self.db.get('account',a).get('device'):
                 vault.delete(a)
             self.db.remove('account',a)
+            self.inbox.post('logout','@'+a)
             self.render()
     def refresh(self):
         if not self.db.rows('account'):return self.connect_account()
@@ -806,6 +777,8 @@ class Window(QMainWindow,Explorer):
     def pause(self):
         self.worker.paused=not self.worker.paused
         self.pauser.setText('Resume' if self.worker.paused else 'Pause')
+        if not self.worker.paused and any(j[0]=='Sync' for j in self.worker.pending):
+            self.inbox.post('resumed')
         self.cfg['paused']=self.worker.paused
         self.db.log('Background','Scheduler','Paused' if self.worker.paused else 'Resumed','User action')
         self.tray_update()
@@ -955,6 +928,7 @@ class Window(QMainWindow,Explorer):
         super().changeEvent(e)
         if e.type()==QEvent.WindowStateChange and self.isMinimized() and self.cfg.get("background",True) and self.tray.isSystemTrayAvailable():QTimer.singleShot(0,self.hide)
     def quit(self):
+        self.save_columns()
         self.guard=background.supervise(self.guard,False)
         self.menu.setEnabled(False)
         self.worker.stop=True

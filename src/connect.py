@@ -9,7 +9,7 @@ class Connect(QDialog):
     def __init__(self,parent):
         super().__init__(parent)
         self.setWindowTitle('Connect GitHub')
-        self.setFixedWidth(462)
+        self.setMinimumWidth(462)
         self.profile=None
         self.stop=threading.Event()
         self.timer=QTimer(self)
@@ -27,10 +27,9 @@ class Connect(QDialog):
             return widget
         text('Connect your GitHub account','heading')
         self.hint=text('','muted')
-        self.code=text('','metric')
+        self.code=text('','deviceCode')
         self.code.setAlignment(Qt.AlignCenter)
         self.code.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.code.setStyleSheet('border:1px solid #E8EAED;border-radius:8px;padding:14px;letter-spacing:3px')
         self.status=text('')
         self.clock=text('','muted')
         buttons=QHBoxLayout()

@@ -33,3 +33,9 @@ Captured all ten existing views at 1080 × 700 in an isolated library. Reviewed 
 3. Flatten dashboard metrics and improve the work views. Add repository details and a publishing dialog using the existing confirmed Git and release workflows.
 4. Connect the notification bell, settings, native Windows actions and persistent searchable history to the worker. Keep quiet hours independent of inbox history.
 5. Exercise views at multiple dimensions and scale factors. Compare captures, run isolated Git and Windows integration tests, package and smoke-test before merging. Avoid changing real GitHub data during UI tests.
+
+## Results and limitations
+
+Captured the ten pages before and after, plus notification preferences, inbox, quick search, repository details and publishing dialogs. Tested light and dark themes at two window sizes and Qt scale factors of 1.5 and 2.0. The shell scrolls on smaller displays. Windows native display scaling and screen-reader behavior still depend on the host configuration.
+
+The Windows toast sender was verified against Windows notification history. Toast actions route to the running desktop process. After a full exit, Windows can retain notifications but activating them may require reopening Branchport manually. Release checks require an authorized account with access to the private Branchport repository. The GitHub and Windows permissions remain unchanged.

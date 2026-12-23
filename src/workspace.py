@@ -18,8 +18,8 @@ def card(parent,title='',symbol=None):
     frame.setObjectName('card')
     parent.addWidget(frame)
     layout=QVBoxLayout(frame)
-    layout.setContentsMargins(18,15,18,15)
-    layout.setSpacing(12)
+    layout.setContentsMargins(14,12,14,12)
+    layout.setSpacing(9)
     if title:
         line=QHBoxLayout()
         if symbol is not None:
@@ -69,6 +69,7 @@ class Toggle(QCheckBox):
     def paintEvent(self,event):
         p=QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
+        if not self.isEnabled():p.setOpacity(.48)
         x,y=self.width()-37,self.height()//2
         p.setPen(self.palette().text().color())
         p.drawText(QRect(0,0,x-6,self.height()),Qt.AlignVCenter|Qt.AlignLeft,self.text())
@@ -101,17 +102,21 @@ class LanguageBar(QWidget):
 
 class Dashboard:
     def __init__(self,v,row,button,nav):
-        tiles=QHBoxLayout()
-        tiles.setSpacing(12)
-        v.addLayout(tiles)
+        strip=QFrame()
+        strip.setObjectName('metrics')
+        tiles=QHBoxLayout(strip)
+        tiles.setContentsMargins(16,12,16,12)
+        tiles.setSpacing(18)
+        v.addWidget(strip)
         self.tiles=[]
         for name,symbol in [('Repositories',1),('Downloaded',4),('Connected drives',5),('Backup storage',6)]:
-            c=card(tiles)
+            c=QVBoxLayout()
+            tiles.addLayout(c,1)
             value=caption('0','metric')
             detail=caption('')
             mark=QLabel()
             mark.setPixmap(icon(PATHS[symbol],'#7587a1').pixmap(17,17))
-            row(c,caption(name),None,mark)
+            row(c,mark,caption(name,'body'),None)
             c.addWidget(value)
             c.addWidget(detail)
             c.setSpacing(5)
@@ -120,6 +125,7 @@ class Dashboard:
         panels.setSpacing(12)
         v.addLayout(panels)
         left=card(panels)
+        left.setSpacing(7)
         row(left,caption('Sync status','section'),None,button('Manage',lambda:nav.setCurrentRow(3)))
         self.state=caption('','body')
         left.addWidget(self.state)
@@ -133,6 +139,7 @@ class Dashboard:
         left.addWidget(self.storage)
         right=card(panels)
         self.total=caption('')
+        self.explore=button('Explore public repositories',lambda:nav.setCurrentRow(2))
         row(right,caption('Languages','section'),None,self.total)
         self.bar=LanguageBar()
         right.addWidget(self.bar)
@@ -140,6 +147,7 @@ class Dashboard:
         legend.setHorizontalSpacing(16)
         legend.setVerticalSpacing(8)
         right.addLayout(legend)
+        right.addWidget(self.explore)
         self.legend=[]
         for i in range(6):
             item=caption('','body')
@@ -167,13 +175,15 @@ class Dashboard:
         self.state.setText(f'{len(synced)} of {len(copies)} copies up to date' if copies else 'Download a repository to start syncing.')
         self.health.setRange(0,max(1,len(copies)))
         self.health.setValue(len(synced))
-        self.stats.setText(f"{len({d['repo'] for d in synced})} synced projects    ·    {len(copies)-len(downloaded)} pending    ·    {len(bad)} need attention")
+        self.stats.setText(f"{len(downloaded)} downloaded    ·    {len(copies)-len(downloaded)} pending    ·    {len(bad)} need attention")
         self.storage.setText('Estimated local storage    '+size_text(sum(repos[d['repo']]['size'] for d in downloaded)))
         counts=Counter(r['language'] or 'Unspecified' for r in repos.values())
         parts=counts.most_common(5)
         if len(counts)>5:
             parts.append(('Other',len(repos)-sum(n for _,n in parts)))
         self.total.setText(f'{len(repos):,} repositories' if counts else 'No repositories yet')
+        self.explore.setVisible(not parts)
+        self.bar.setVisible(bool(parts))
         self.bar.parts=parts
         self.bar.update()
         for i,item in enumerate(self.legend):

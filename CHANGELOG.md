@@ -1,5 +1,12 @@
 # Branchport release notes
 
+## 1.7.0 — Desktop workspace and notifications
+
+- Add a searchable notification center, Windows toasts, quiet hours and event preferences.
+- Refresh the dashboard, navigation, tables and settings with shared desktop styling.
+- Add quick search, keyboard shortcuts, repository details and a publishing center.
+- Preserve background queues and existing libraries. See docs/design-review.md for research and limitations.
+
 ## 1.6.0 — Background and startup
 
 - Keep scheduled work running in the Windows tray. Manage startup, sleep, crash recovery, power and network settings in Background & Startup.

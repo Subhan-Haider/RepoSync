@@ -1,0 +1,81 @@
+from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QPalette,QColor,QPainter
+import library_view as library
+
+SPACE=(4,8,12,16,20,24)
+RADIUS=6
+ACCENT='#4778DB'
+MUTED='#606B7B'
+def skeleton(view):
+    p=QPainter(view)
+    for i in range(5):
+        for start,width in [(12,.32),(.4*view.width(),.16),(.65*view.width(),.23)]:
+            p.fillRect(int(start),16+i*42,int(view.width()*width),10,view.palette().alternateBase())
+    p.end()
+
+def apply(window,light):
+        bg,rail,card,ink,muted,line,alt=('#FFFFFF','#F7F8FA','#FFFFFF','#202124',MUTED,'#E1E5EB','#FAFAFA') if light else ('#10131b','#151925','#1b2030','#edf1ff','#a0adc7','#2b3348','#1d2435')
+        selected='#EAF0FD' if light else '#253857'
+        emphasis='#315DAE' if light else '#B1CDFF'
+        app_palette=QApplication.style().standardPalette()
+        for role,color in [(QPalette.AlternateBase,alt),(QPalette.PlaceholderText,muted),(QPalette.Window,bg),(QPalette.WindowText,ink),(QPalette.Text,ink),
+                           (QPalette.Base,card),(QPalette.Button,card),(QPalette.ButtonText,ink),
+                           (QPalette.Highlight,ACCENT),(QPalette.HighlightedText,'#ffffff')]:
+            app_palette.setColor(role,QColor(color))
+        QApplication.setPalette(app_palette)
+        for index,path in enumerate(library.PATHS):
+            window.nav.item(index).setIcon(library.icon(path,muted))
+        QApplication.instance().setStyleSheet(f'''
+        QWidget {{color:{ink}; font:10pt "Inter";background:{bg}}}
+        QFrame#rail,QFrame#rail QListWidget,QMenu {{background:{rail};border:none}}
+        QLabel,QCheckBox {{background:transparent}}
+        QFrame#rail {{border-right:1px solid {line}}}
+        QPushButton:disabled {{color:{muted};background:{alt}}}
+        QScrollBar:horizontal {{height:10px;background:{alt}}}
+        QScrollBar:vertical {{width:10px;background:{alt}}}
+        QScrollBar::handle {{background:{line};border-radius:4px;min-width:25px;min-height:25px}}
+        QScrollBar::add-line,QScrollBar::sub-line {{width:0;height:0}}
+        QLabel#brand,QLabel#section {{font-size:11pt;font-weight:650}}
+        QLabel#metric,QLabel#heading {{font-size:15pt;font-weight:650}}
+        QLabel#muted {{color:{muted};font-size:9.5pt}}
+        QListWidget,QFrame#card,QTableWidget,QTextEdit,QPlainTextEdit,QLineEdit,QComboBox,QAbstractSpinBox,QPushButton {{
+          background:{card};border:1px solid {line};border-radius:{RADIUS}px;padding:6px;alternate-background-color:{alt}}}
+        QTableWidget {{padding:0px}}
+        QPushButton {{padding:6px 10px;font-weight:500}}
+        QPushButton#identity {{background:transparent;border:none;text-align:left;padding:6px 3px}}
+        QPushButton#identity:hover {{background:{selected}}}
+        QPushButton:hover,QMenu::item:selected {{background:{selected};color:{emphasis}}}
+        QPushButton#primary {{background:#3765C5;color:white;border:1px solid #3765C5}}
+        QPushButton#primary:disabled {{background:{selected};color:{muted}}}
+        QPushButton::menu-indicator {{subcontrol-position:right center;right:6px}}
+        QPushButton:has-menu {{padding-right:22px}}
+        QMenu {{padding:5px;border:1px solid {line}}}
+        QMenu::item {{padding:7px 22px 7px 28px}}
+        FilterBox::drop-down {{border:0;width:22px}}
+        FilterBox {{padding-right:20px}}
+        QPushButton:focus,QTableWidget:focus,QAbstractSpinBox:focus,QLineEdit:focus,QComboBox:focus {{border-color:{ACCENT}}}
+        QListWidget {{outline:0}}
+        QPushButton#primary:hover {{background:#3967BD}}
+        QListWidget::item {{padding:7px 9px;margin:1px;border-radius:5px}}
+        QListWidget::item:selected,QTableWidget::item:selected {{background:{selected};color:{emphasis}}}
+        QListWidget::item:hover:!selected {{background:{card}}}
+        QHeaderView::section {{background:{alt};color:{muted};border:none;padding:7px;text-align:left}}
+        QTableWidget::item {{padding-left:6px;border-bottom:1px solid {line}}}
+        QProgressBar {{background:{alt};color:{ink};border-radius:4px;text-align:center}}
+        QProgressBar::chunk {{background:{ACCENT};border-radius:4px}}
+        QLabel#body {{font-weight:500}}
+        QFrame#card {{border-radius:{RADIUS}px}}
+        QFrame#card QLabel {{background:transparent}}
+        QCheckBox {{spacing:8px;min-height:22px}}
+        QCheckBox::indicator {{width:16px;height:16px}}
+        QLineEdit,QSpinBox,FilterBox {{min-height:19px}}
+        QTableWidget {{outline:none}}
+        QMenu::item {{padding:7px 22px}}
+        QToolTip {{color:{ink};background:{card};border:1px solid {line};padding:5px}}
+        QLabel#deviceCode {{font-size:16pt;font-weight:650;border:1px solid {line};border-radius:{RADIUS}px;padding:12px;letter-spacing:3px}}
+        QFrame#rail QListWidget {{border:0;padding:0}}
+        QFrame#metrics {{background:{alt};border-radius:{RADIUS}px}}
+        QFrame#metrics QWidget {{background:transparent}}
+        QTimeEdit {{min-height:20px}}
+        QDialog QPushButton:default {{border-color:{emphasis}}}
+        ''')

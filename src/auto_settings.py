@@ -10,6 +10,7 @@ class DownloadSettings(QDialog):
     def __init__(self,parent,db):
         super().__init__(parent)
         self.db=db
+        self.setAcceptDrops(True)
         cfg=automatic.settings(db)
         self.setWindowTitle('Automatic downloads')
         self.setMinimumWidth(590)
@@ -54,7 +55,8 @@ class DownloadSettings(QDialog):
         actions.addStretch()
         self.folders=cfg.get('folders',[])
         self.paths=QListWidget()
-        self.paths.setFixedHeight(86)
+        self.paths.setFixedHeight(92)
+        self.paths.setToolTip('Drop local folders here or choose Add folder')
         for folder in self.folders:
             try:
                 self.paths.addItem(str(resolve(folder)))
@@ -66,7 +68,7 @@ class DownloadSettings(QDialog):
             b.setAutoDefault(False)
             actions.addWidget(b)
         main.addWidget(self.paths)
-        main.addWidget(caption('Each folder receives an owner / repository copy. Offline drives wait in the queue.'))
+        main.addWidget(caption('Drop folders here. Offline drives wait in the queue.'))
         footer=QHBoxLayout()
         main.addLayout(footer)
         footer.addStretch()
@@ -78,8 +80,22 @@ class DownloadSettings(QDialog):
         save.clicked.connect(self.save)
         footer.addWidget(save)
 
+    def dragEnterEvent(self,event):
+        if event.mimeData().hasUrls() and all(u.isLocalFile() for u in event.mimeData().urls()):
+            event.acceptProposedAction()
+
+    def dropEvent(self,event):
+        from pathlib import Path
+        for url in event.mimeData().urls():
+            if url.isLocalFile() and Path(url.toLocalFile()).is_dir():
+                self.add_folder(url.toLocalFile())
+        event.acceptProposedAction()
+
     def browse(self):
         path=QFileDialog.getExistingDirectory(self,'Choose a download folder')
+        self.add_folder(path)
+
+    def add_folder(self,path):
         if path:
             try:
                 folder=location(path)
