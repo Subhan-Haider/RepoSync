@@ -18,11 +18,14 @@ def owned(d):
         raise Conflict('Unrecognized folder. Choose a new destination.')
     return p
 
-def synchronize(d,r,account,remote=None,push=False):
+def synchronize(d,r,account,remote=None,push=False,switch='',check_only=False):
+    public=r.get('imported',False)
+    if public and (push or r['visibility']!='public'):
+        raise Conflict('Imported repositories are public and read-only. Use an authorized account for private projects.')
     p=resolve(d)
     url=remote or 'https://github.com/'+r['name']+'.git'
     def git(*args,cwd=p):
-        return run('-c','credential.username='+account,*args,cwd=cwd)
+        return run('-c','credential.username='+account,*args,cwd=cwd,anonymous=public and not remote)
     if not p.exists():
         if d.get('first'):
             raise Conflict('Previously downloaded folder missing. Review before replacing.')
@@ -43,23 +46,37 @@ def synchronize(d,r,account,remote=None,push=False):
         raise Conflict('Local edits. Commit or move them before retrying.')
     if any((p/'.git'/flag).exists() for flag in ['MERGE_HEAD','REBASE_HEAD','rebase-merge','rebase-apply','CHERRY_PICK_HEAD','REVERT_HEAD','BISECT_LOG']):
         raise Conflict('Finish the active Git operation first.')
-    if branch!=r['default']:
-        raise Conflict('Expected default branch '+r['default']+'. Review your checkout.')
+    expected=d.get('tracked') or r['default']
+    if branch!=expected and not switch:
+        raise Conflict('Expected branch '+expected+'. Review your checkout.')
     origin=git('remote','get-url','origin')
     if origin!=url:
-        if not remote and origin==d.get('origin'):
+        if not remote and not public and origin==d.get('origin'):
             git('remote','set-url','origin',url)
         else:
             raise Conflict('Unexpected origin URL')
     d['origin']=url
-    ref='refs/remotes/origin/'+branch
     git('fetch','--prune','--tags','origin')
+    if switch:
+        if switch.startswith('-') or not switch:
+            raise Conflict('Invalid branch')
+        git('check-ref-format','--branch',switch)
+        newref='refs/remotes/origin/'+switch
+        git('show-ref','--verify',newref)
+        if branch!=switch:
+            if git('branch','--list',switch):
+                git('checkout','--no-overwrite-ignore',switch,'--')
+            else:
+                git('checkout','--no-overwrite-ignore','--track','-b',switch,newref)
+        branch=d['branch']=d['tracked']=switch
+    ref='refs/remotes/origin/'+branch
     if not git('branch','--list'):
         if not git('branch','-r'):
             d.update(status='Empty',last=now())
             return
         git('checkout','--no-overwrite-ignore','-b',branch,ref)
     ahead,behind=map(int,git('rev-list','--left-right','--count','HEAD...'+ref).split())
+    d['behind']=behind
     d['hash']=git('rev-parse','HEAD')
     if ahead:
         if behind or not push:
@@ -68,5 +85,8 @@ def synchronize(d,r,account,remote=None,push=False):
             raise Conflict('Unexpected push URL')
         git('push','origin','HEAD:refs/heads/'+branch)
     elif behind:
+        if check_only:
+            d['status']='Update available'
+            return
         git('merge','--ff-only','--no-overwrite-ignore',ref)
-    d.update(hash=git('rev-parse','HEAD'),last=now(),status='Synced')
+    d.update(hash=git('rev-parse','HEAD'),last=now(),status='Synced',behind=0)

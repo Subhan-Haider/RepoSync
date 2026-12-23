@@ -44,7 +44,9 @@ def refresh(db,account,login=False):
         old.update(id=i,name=name,owner=r['owner']['login'],url=r['html_url'],
             description=r['description'] or '',language=r['language'] or '',size=r['size'],
             visibility=r['visibility'],created=r['created_at'],updated=r['updated_at'],
-            default=r['default_branch'],accounts=sorted(accounts),seen=now())
+            default=r['default_branch'],accounts=sorted(accounts),seen=now(),
+            organization=r['owner'].get('type')=='Organization',
+            archived=r.get('archived',False),fork=r.get('fork',False))
         db.save('repo',old)
     for r in db.rows('repo'):
         if account in r['accounts'] and r['id'] not in found:

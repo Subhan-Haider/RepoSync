@@ -71,7 +71,7 @@ def resolve(d):
         raise ValueError('Unsafe stored path')
     return check(Path(drive)/p.relative_to(p.anchor))
 
-def run(*args,cwd=None,stdin=None,timeout=1800):
+def run(*args,cwd=None,stdin=None,timeout=1800,anonymous=False):
     env={k:v for k,v in os.environ.items() if not k.startswith(('GIT_','GCM_'))}
     env.update(GIT_TERMINAL_PROMPT='0',GCM_INTERACTIVE='never',GCM_CREDENTIAL_STORE='wincred')
     if args[:3]==('credential-manager','github','login'):
@@ -83,8 +83,13 @@ def run(*args,cwd=None,stdin=None,timeout=1800):
         raise RuntimeError('Install Git for Windows with Credential Manager')
     if hasattr(os,'add_dll_directory') and getattr(__import__('sys'),'frozen',False):
         ctypes.windll.kernel32.SetDllDirectoryW(None)
+    options=['-c','credential.helper=manager']
+    if anonymous:
+        env.update(GIT_CONFIG_GLOBAL='NUL',GIT_CONFIG_NOSYSTEM='1')
+        options=['-c','http.followRedirects=false','-c','http.sslBackend=schannel',
+                 '-c','protocol.allow=never','-c','protocol.https.allow=always']
     proc=subprocess.run([exe,'-c','core.hooksPath=NUL','-c','credential.helper=',
-        '-c','credential.helper=manager','-c','core.fsmonitor=false',*args],
+        *options,'-c','core.fsmonitor=false',*args],
         cwd=cwd,input=stdin or '',capture_output=True,encoding='utf8',errors='replace',
         timeout=timeout,env=env,creationflags=subprocess.CREATE_NO_WINDOW)
     if proc.returncode:

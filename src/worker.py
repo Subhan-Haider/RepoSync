@@ -1,12 +1,14 @@
 import queue,time,traceback
 from PySide6.QtCore import QObject,Signal
-import github,reports,backup
+import github,reports,backup,public
 from sync import *
 
 class Worker(QObject):
     changed=Signal()
     progress=Signal(str,int,int)
     message=Signal(str,str)
+    results=Signal(str,object)
+    update_notice=Signal(str)
     finished=Signal()
     def __init__(self,db):
         super().__init__()
@@ -61,7 +63,12 @@ class Worker(QObject):
     def execute(self,k,i,extra):
         db=self.db
         cfg=db.get('config',1,{})
-        if k in ('Connect','Refresh'):
+        if k=='Lookup':
+            self.results.emit(k,public.lookup(db,i))
+        elif k=='Search':
+            filters=json.loads(i)
+            self.results.emit(k,(filters,*public.search(db,filters)))
+        elif k in ('Connect','Refresh'):
             if time.time()<db.get('rate',i,{}).get('until',0):
                 raise ValueError('GitHub rate limit. Waiting for reset.')
             try:
@@ -112,13 +119,23 @@ class Worker(QObject):
                 if errors:
                     raise ValueError('\n'.join(errors))
             else:
+                previous=d.get('hash')
+                old_status=d['status']
                 d.update(status='Running',error='',requested=bool(extra) or d.get('requested',False))
                 db.save('dest',d)
                 try:
                     account=next((a for a in r['accounts'] if db.get('account',a)),None)
-                    if not account:
+                    if not account and not r.get('imported'):
                         raise Conflict('Reconnect or refresh your GitHub account')
-                    synchronize(d,r,account,push=k=='Push')
+                    opts={}
+                    if k=='Switch':opts['switch']=extra
+                    if k=='Check' or (k=='Sync' and not extra and cfg.get('notify_only') and previous and not d['requested']):
+                        opts['check_only']=True
+                    synchronize(d,r,account or '',push=k=='Push',**opts)
+                    if d['status']=='Update available' and old_status!=d['status']:
+                        self.update_notice.emit(r['name']+' has new commits. Select Sync to update.')
+                    elif previous and previous!=d.get('hash') and k=='Sync':
+                        self.update_notice.emit(r['name']+' updated to '+d['hash'][:8])
                     d.update(retry=False,requested=False)
                 except Exception as e:
                     offline=d['volume'] not in volumes()

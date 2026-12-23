@@ -33,7 +33,7 @@ def export(db,root):
         for d in ds or [{}]:
             rec={**r,**d,'id':r['id'],'destinations':' | '.join(x['path'] for x in ds),
                  'count':len(ds),'backup':'Saved' if d.get('id') in backups else '',
-                 'status':d.get('status','Available') if r['accounts'] else 'Unavailable'}
+                 'status':d.get('status','Available') if r['accounts'] or r.get('imported') else 'Unavailable'}
             records.append({k:rec.get(k,'') for k in fields})
     for name,obj in [('repositories',records),('backup-manifest',data)]:
         write(name+'.json',lambda p:p.write_text(json.dumps(obj,indent=2),encoding='utf8'))
