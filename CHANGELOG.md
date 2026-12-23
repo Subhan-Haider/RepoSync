@@ -1,5 +1,11 @@
 # Branchport release notes
 
+## 1.10.0 — Windows setup wizard
+
+- Guided setup with license review, disk checks, shortcuts, Git verification and installation progress.
+- Optional first-launch configuration. New installations opt in to background activity.
+- Per-user and shared Windows installation options.
+
 ## 1.9.0 — Linux and macOS preview
 
 - Add Linux x86-64 and Apple silicon desktop builds with Git, repository browsing, synchronization, backups and reports.

@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot\.."
 $target = 'build\verify-' + [guid]::NewGuid().ToString('N')
-$setup = Start-Process -FilePath '.\dist\Branchport-Setup.exe' -ArgumentList '/extract', $target -WindowStyle Hidden -Wait -PassThru
+$setup = Start-Process -FilePath '.\dist\Branchport-Setup.exe' -ArgumentList "/S /extract /D=$((Join-Path $PWD $target))"  -WindowStyle Hidden -Wait -PassThru
 if ($setup.ExitCode -ne 0) { throw 'Installer extraction failed' }
 python scripts/verify-icons.py dist/Branchport-Setup.exe "$target/Branchport.exe"
 if ($LASTEXITCODE) { throw 'Executable icon verification failed' }

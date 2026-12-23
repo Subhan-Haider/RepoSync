@@ -58,6 +58,7 @@ class Worker(QObject):
         cfg=db.get('config',1,{})
         drives=volumes()
         online=drives.keys()-self.drives.keys()
+        arrival=self.scanned_drives
         if self.scanned_drives:
             for volume in online:
                 self.inbox.post('connected',drives[volume])
@@ -110,7 +111,7 @@ class Worker(QObject):
                 if (d['status']!='Review' and automatic.allowed(auto,d,db.get('repo',d['repo']))
                         and (t>=d.get('next',0) or d['status'] in ('Offline','Running'))):
                     self.add('Sync',d['id'])
-            elif (interval and (t>=d.get('next',0) or (cfg.get('usb',True) and d['volume'] in online))) or d['status']=='Running' or (d.get('retry') and d.get('requested')):
+            elif (interval and t>=d.get('next',0)) or (cfg.get('usb',True) and d['volume'] in online and (interval or (arrival and cfg.get('arrival_enabled')))) or d['status']=='Running' or (d.get('retry') and d.get('requested')):
                 self.add('Sync',d['id'])
             if cfg.get('hours') and d.get('last') and t>=d.get('backupNext',0):
                 self.add('Backup',d['id'])

@@ -45,7 +45,8 @@ class Manager(QObject):
         if self.offline and not hold:
             self.next=0
         self.offline=bool(hold)
-        if self.package and (self.install or (self.cfg.get('auto') and self.cfg.get('idle',True) and
+        shared=(Path(sys.executable).parent/'machine.install').is_file()
+        if self.package and (self.install or (not shared and self.cfg.get('auto') and self.cfg.get('idle',True) and
                 time.time()>self.cfg.get('later',0) and not self.dialog and not self.w.isVisible())):
             if not self.w.worker.pending and not self.w.worker.active:
                 self.install=True
@@ -116,11 +117,17 @@ class Manager(QObject):
             return
         if not getattr(sys,'frozen',False):
             raise RuntimeError('Install updates from a packaged build.')
+        if (Path(sys.executable).parent/'machine.install').is_file() and not self.install:
+            return
         path,sig=self.package
         updates.check_file(path,self.release,sig)
         exe=Path(sys.executable)
         if shutil.disk_usage(exe.parent).free<self.release['size']*5:
             raise RuntimeError('Insufficient space to stage update')
+        if (exe.parent/'machine.install').is_file():
+            subprocess.Popen([str(path)],env=dict(os.environ,PYINSTALLER_RESET_ENVIRONMENT='1'))
+            self.log('Administrator approval required',self.release['version'])
+            return
         marker=path.parent/f'handoff-{os.getpid()}'
         marker.unlink(missing_ok=True)
         args=[str(path),'/upgrade',str(os.getpid()),str(exe.parent),

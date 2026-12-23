@@ -65,10 +65,16 @@ jobs:
         run: python tests/notifications_test.py
       - name: Test updater
         run: python tests/updates_test.py
+      - name: Test first-launch preferences
+        run: python tests/onboarding_test.py
+      - name: Install NSIS
+        run: choco install nsis --yes --no-progress
       - name: Package and verify installer
         run: |
           ./scripts/build.ps1
           ./scripts/verify-release.ps1
+      - name: Verify isolated install, upgrade and removal
+        run: ./scripts/test-setup.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-windows

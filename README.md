@@ -1,4 +1,4 @@
-# Branchport 1.9.0
+# Branchport 1.10.0
 
 Branchport is a desktop app for Windows, Linux and macOS for exploring GitHub, keeping local copies in sync and backing up Git repositories across folders and removable drives.
 
@@ -109,7 +109,7 @@ The default light theme uses bundled [Inter](src/fonts/OFL.txt). Select Dark the
 
 ## Windows installation
 
-1. Run **dist\Branchport-Setup.exe**. This is an unsigned local build. The per-user installer targets %LOCALAPPDATA%\Programs\Branchport and registers Desktop and Start Menu shortcuts. It requires .NET Framework 4.8 and Git for Windows x64 with Git Credential Manager in a standard installation folder. If Git is missing, Setup offers to run winget with consent. Python and Qt are packaged. Git is a separate prerequisite.
+1. Run **dist\Branchport-Setup.exe** and review the Apache 2.0 license and notices. Choose a per-user installation, an empty custom folder or an administrator-approved installation in Program Files. Setup detects Git for Windows and Credential Manager and can open the official Git download page if needed. New background features are opt-in. Shared installations use administrator-approved updates.
 2. Follow Account setup above or browse public projects anonymously. Use **Repositories → Refresh GitHub** after authorizing additional repositories.
 3. Select rows with Ctrl or Shift, or filter and select all. Choose **Download selected** and a root such as D:\Projects. Each destination is rooted at owner\repository. Repeat for other drives. Existing folders are skipped. Use **Destinations** to manage copies or inspect Git data.
 4. **Synchronization** starts in manual mode. Set the interval and apply it to enable polling. Times are measured from job completion. **Pause** holds the queue after the current operation. Scheduled sync refreshes accounts at most every five minutes unless automatic discovery is configured more frequently. Background work requires a signed-in Windows session. By default, minimize and close hide the window. Use the tray menu to exit.
@@ -118,7 +118,7 @@ The default light theme uses bundled [Inter](src/fonts/OFL.txt). Select Dark the
 7. **Reports & exports** writes seven inventory and history files to %LOCALAPPDATA%\Branchport\Reports. Export a copy to a safe drive, especially backup-manifest.json. After reinstalling, recover a trusted manifest, reconnect GitHub, then review drive mappings. CSV and XLSX imports merge tags, category and unused owner/repository paths by known ID. They cannot restore a Git database.
 8. Exit from the tray before installing a newer build over this version. Uninstall via Windows Installed apps. Keep personal files outside the program directory. The SQLite database, reports, backup roots, repositories and shared Git credentials survive uninstall. Disconnecting stops this app using an account. Revoke OAuth in GitHub or remove shared credentials separately if needed.
 
-For portable use, copy the entire **dist\v1.9.0\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Disable startup before moving a portable folder. Windows credentials remain machine-specific.
+For portable use, copy the entire **dist\v1.10.0\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Disable startup before moving a portable folder. Windows credentials remain machine-specific.
 
 ## Data protection
 
@@ -128,7 +128,7 @@ The app records ownership under .git\branchport-id and checks origin, volume and
 
 ## Development
 
-Use Windows x64, Python 3.14, Git for Windows and the Windows .NET Framework C# compiler. Qt supplies native dialogs and tray integration. SQLite WAL stores metadata and history. Git and browser sign-in run outside the UI thread. See src/connect.py, src/device.py and src/vault.py for the dialog, device grant and Windows credential handling.
+Use Windows x64, Python 3.14, Git for Windows the Windows .NET Framework C# compiler and NSIS 3. Qt supplies native dialogs and tray integration. SQLite WAL stores metadata and history. Git and browser sign-in run outside the UI thread. See src/connect.py, src/device.py and src/vault.py for the dialog, device grant and Windows credential handling.
 
 Run from the project root in PowerShell.
 
@@ -152,13 +152,13 @@ python src/app.py --smoke
 
 Optional network check: run `python tests/public_live.py` to search for and clone the public octocat/Hello-World example in a temporary folder. No pushes are attempted.
 
-Each build stages the desktop app in a fresh versioned directory under dist and replaces the installer at dist\Branchport-Setup.exe. Source modules are under src. app.py contains Qt views and actions, worker.py the queue and schedules, github.py the account catalog, sync.py Git safeguards, core.py storage and Windows helpers, backup.py bundle operations and reports.py import/export. scripts\Setup.cs contains the installer. The build uses PyInstaller in directory mode and embeds the compressed distribution into Setup.
+Each build stages the desktop app in a fresh versioned directory under dist and replaces the installer at dist\Branchport-Setup.exe. Source modules are under src. app.py contains Qt views and actions, worker.py the queue and schedules, github.py the account catalog, sync.py Git safeguards, core.py storage and Windows helpers, backup.py bundle operations and reports.py import/export. scripts\Setup.cs contains the installer. The build uses PyInstaller in directory mode and packages it with the NSIS wizard in scripts/Branchport.nsi.
 
 ## Publishing a desktop release
 
 Download the installer and SHA256SUMS.txt from [GitHub Releases](https://github.com/Subhan-Haider/Branchport/releases). Compare the checksum with the output of `Get-FileHash .\Branchport-Setup.exe -Algorithm SHA256` before installing.
 
-1. Set VERSION to a new SemVer value, for example 1.9.0 or 1.9.0-beta.1. Add a matching heading such as `## 1.9.0 — Storage improvements` to CHANGELOG.md with user-facing release notes. The desktop app and Setup read the same version.
+1. Set VERSION to a new SemVer value, for example 1.10.0 or 1.10.0-beta.1. Add a matching heading such as `## 1.10.0 — Storage improvements` to CHANGELOG.md with user-facing release notes. The desktop app and Setup read the same version.
 2. Run the tests above, `python tests/updates_test.py`, the build and `./scripts/verify-release.ps1`. Commit only reviewed source changes. Push main, then run the following in PowerShell.
 
 ~~~powershell

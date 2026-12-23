@@ -9,8 +9,8 @@ partial class Setup {
  static void Upgrade(string[] args) {
    string root=Path.GetFullPath(args[2]);
    bool portable=args[3]=="portable";
-   if(!portable && !root.Equals(home,StringComparison.OrdinalIgnoreCase)) throw new Exception("Unknown installation");
-   string self=Application.ExecutablePath;
+   if(!portable && !root.Equals(Registered(false)??home,StringComparison.OrdinalIgnoreCase)) throw new Exception("Unknown installation");
+   string self=args[5];
    string id=Guid.NewGuid().ToString("N");
    string stage=Path.Combine(root,".update-"+id), old=Path.Combine(root,".previous-"+id);
    string target=Path.Combine(root,"Branchport.exe");
@@ -26,10 +26,10 @@ partial class Setup {
    string[] names=portable?new[]{"_internal","Branchport.exe"}:new[]{"_internal","Branchport.exe","installed.files","Setup.exe"};
    int saved=0,placed=0;
    try {
-     var extract=Process.Start(self,"/extract "+quote(stage));
+     var extract=Process.Start(self,"/S /extract /D="+stage);
      extract.WaitForExit();
      if(extract.ExitCode!=0)throw new Exception("Extraction failed");
-     if(!portable)File.Copy(self,Path.Combine(stage,"Setup.exe"));
+
      var info=new ProcessStartInfo(Path.Combine(stage,"Branchport.exe"),"--smoke");
      info.WorkingDirectory=stage;
      var smoke=Process.Start(info);
@@ -51,7 +51,11 @@ partial class Setup {
      }
      File.WriteAllText(log,"Installed "+Application.ProductVersion);
      if(!portable)using(var reg=Registry.CurrentUser.OpenSubKey(key,true)){
-       if(reg!=null)reg.SetValue("DisplayVersion",Application.ProductVersion);
+       if(reg!=null){
+         reg.SetValue("DisplayVersion",Application.ProductVersion);
+         reg.SetValue("InstallLocation",root);
+         reg.SetValue("UninstallString","\""+Path.Combine(root,"Setup.exe")+"\"");
+       }
      }
    }catch(Exception e){
      File.WriteAllText(log,e.Message+" Previous files: "+old);

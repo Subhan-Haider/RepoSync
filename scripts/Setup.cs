@@ -1,121 +1,131 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.IO.Compression;
-using System.Diagnostics;
 using System.Windows.Forms;
+using System.Diagnostics;
 using Microsoft.Win32;
+using System.Security.Principal;
 using System.Reflection;
-[assembly:AssemblyVersion("BUILD_NUMBER.0")]
-[assembly:AssemblyInformationalVersion("VERSION_TEXT")]
-[assembly:AssemblyProduct("Branchport")]
+[assembly: AssemblyVersion("BUILD_NUMBER.0")]
+[assembly: AssemblyInformationalVersion("VERSION_TEXT")]
 partial class Setup {
- static string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Branchport");
  static string key=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Branchport";
- static string exe=Path.Combine(home,"Branchport.exe");
- static string quote(string s){return "\""+s+"\"";}
- static bool installedRunning(){
-   foreach(var process in Process.GetProcessesByName("Branchport")){
-     using(process){
-       try{
-         if(String.Equals(process.MainModule.FileName,exe,StringComparison.OrdinalIgnoreCase))return true;
-       }catch(InvalidOperationException){}
-       catch(System.ComponentModel.Win32Exception){}
+ static string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+ static string home=Path.Combine(local,"Programs","Branchport");
+ static string programs=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+ static bool Same(string a,string b){return String.Equals(a,b,StringComparison.OrdinalIgnoreCase);}
+ static string Registered(bool machine){
+   using(var reg=(machine?Registry.LocalMachine:Registry.CurrentUser).OpenSubKey(key)){
+     if(reg==null)return null;
+     return reg.GetValue("InstallLocation") as string??(machine?null:home);
+   }
+ }
+ static void Check(string path,bool machine,long bytes){
+   if(!System.Text.RegularExpressions.Regex.IsMatch(path,@"^[a-zA-Z]:\\")||path.Length>120||path.Length<5||
+      path.Substring(2).Contains(":")||path.Split('\\').Any(x=>x.EndsWith(".")||x.EndsWith(" ")))throw new Exception("Choose a shorter absolute path on a fixed local drive.");
+   string dir=Path.GetFullPath(path);
+   if(machine&&!Same(dir,Path.Combine(programs,"Branchport")))throw new Exception("Shared installations must use Program Files.");
+   for(var p=new DirectoryInfo(dir);p!=null;p=p.Parent)
+     if(p.Exists&&(p.Attributes&FileAttributes.ReparsePoint)!=0)throw new Exception("Choose a location without junctions or symbolic links.");
+   string prior=Registered(machine);
+   if(prior!=null&&!Same(prior,dir))throw new Exception("Upgrade in the original folder or uninstall first.\n"+prior);
+   if(File.Exists(dir)||Directory.Exists(dir)&&Directory.EnumerateFileSystemEntries(dir).Any()&&
+      (!Same(prior,dir)||!File.Exists(Path.Combine(dir,"installed.files"))))throw new Exception("Choose an empty folder. Existing project files are protected.");
+   var drive=new DriveInfo(Path.GetPathRoot(dir));
+   if(drive.DriveType!=DriveType.Fixed||drive.AvailableFreeSpace<bytes)throw new Exception("Choose a fixed drive with enough free space.");
+   foreach(string name in new[]{"Branchport.exe","Setup.exe","installed.files","_internal"}){
+     var f=Path.Combine(dir,name);
+     if((File.Exists(f)||Directory.Exists(f))&&(File.GetAttributes(f)&FileAttributes.ReparsePoint)!=0)throw new Exception("Linked application files are not supported.");
+     if(File.Exists(f)){
+       if(machine && !new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))continue;
+       using(File.Open(f,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){}
      }
    }
-   // Fail before extraction if an inaccessible process is using this executable.
-   if(File.Exists(exe)){
-     try{using(File.Open(exe,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){}}
-     catch(IOException){return true;}
-   }
-   return false;
  }
- static bool desktopBusy(){
-   string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Branchport","desktop.lock");
-   if(!File.Exists(path))return false;
+ static int Git(){
+   foreach(var prefix in new[]{programs,Path.Combine(local,"Programs")}){
+     string git=Path.Combine(prefix,"Git","cmd","git.exe");
+     if(!File.Exists(git)||!File.Exists(Path.Combine(prefix,"Git","mingw64","bin","git-credential-manager.exe")))continue;
+     using(var p=Process.Start(new ProcessStartInfo(git,"--version"){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true})){
+       if(p.WaitForExit(8000)&&p.ExitCode==0){
+         var version=p.StandardOutput.ReadToEnd().Trim();
+         if(version.StartsWith("git version ")){Console.WriteLine(version);return 0;}
+       }
+     }
+   }
+   return 1;
+ }
+ static void Commit(string root,string stage){
+   string old=Path.Combine(root,".previous-"+Guid.NewGuid().ToString("N"));
+   var saved=new System.Collections.Generic.Stack<string>();
+   var placed=new System.Collections.Generic.Stack<string>();
+   Directory.CreateDirectory(old);
    try{
-     using(var stream=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
-     using(var reader=new StreamReader(stream)){
-       int pid;
-       if(!int.TryParse(reader.ReadLine(),out pid))return false;
-       using(var owner=Process.GetProcessById(pid))return owner.ProcessName.Equals("Branchport",StringComparison.OrdinalIgnoreCase);
+     foreach(var name in new[]{"_internal","Branchport.exe","installed.files","Setup.exe"}){
+       string f=Path.Combine(root,name);
+       if(File.Exists(f)||Directory.Exists(f)){MovePart(root,old,name);saved.Push(name);}
+       MovePart(stage,root,name);placed.Push(name);
      }
-   }catch(ArgumentException){return false;}
-   catch(InvalidOperationException){return false;}
-   catch(IOException){return true;}
- }
- static bool haveGit(){
-   return new[]{Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs")}.Any(root=>
-     File.Exists(Path.Combine(root,"Git","cmd","git.exe")) &&
-     File.Exists(Path.Combine(root,"Git","mingw64","bin","git-credential-manager.exe")));
- }
- static void links(bool delete){
-   foreach(var root in new[]{Environment.SpecialFolder.DesktopDirectory,Environment.SpecialFolder.Programs}){
-     string p=Path.Combine(Environment.GetFolderPath(root),"Branchport.lnk");
-     if(delete){File.Delete(p);continue;}
-     dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-     dynamic link=shell.CreateShortcut(p);
-     link.TargetPath=exe;link.IconLocation=exe+",0";link.WorkingDirectory=home;link.Save();
+   }catch{
+     while(placed.Count>0)MovePart(root,stage,placed.Pop());
+     while(saved.Count>0)MovePart(old,root,saved.Pop());
+     throw;
+   }
+   if(saved.Count==0)Directory.Delete(old);
+   else {
+     // Keep rollback files outside the installation directory, without deleting user data.
+     try{
+       var archive=Path.Combine(Path.GetDirectoryName(root),"Branchport-rollback-"+Guid.NewGuid().ToString("N"));
+       Directory.Move(old,archive);
+     }catch(IOException){}catch(UnauthorizedAccessException){}
    }
  }
- [STAThread] static void Main(string[] args){
- try{
-   if(args.Length==5 && args[0]=="/upgrade"){Upgrade(args);return;}
-   bool remove=args.Contains("/remove"),test=args.Contains("/extract");
-   if(test)home=Path.GetFullPath(args[1]);
-   if(!test){
-    if(MessageBox.Show(remove?"Remove Branchport? Your library, backups and repositories will stay in place.":"Install or update Branchport VERSION_TEXT for your account?\n"+home+"\nRequires Git for Windows with Credential Manager.","Branchport",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
-    if(installedRunning())throw new Exception("The installed copy is in use. Exit Branchport from the system tray and retry.\n"+exe);
-   }
-   var self=Application.ExecutablePath;
-   var list=Path.Combine(home,"installed.files");
-   if(Directory.Exists(home) && !File.Exists(list))throw new Exception("Installation folder already exists and is unmanaged.");
-   if(remove){
-    if(!File.Exists(list))return;
-    foreach(string file in File.ReadAllLines(list)){
-      var p=Path.GetFullPath(Path.Combine(home,file));
-      if(p.StartsWith(home+"\\",StringComparison.OrdinalIgnoreCase))File.Delete(p);
-    }
-    links(true);
-    Registry.CurrentUser.DeleteSubKeyTree(key,false);
-    using(var run=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true))if(run!=null)run.DeleteValue("Branchport",false);
-    File.Delete(list);
-    var info=new ProcessStartInfo("powershell.exe","-NoProfile -NonInteractive -Command \"Start-Sleep -Seconds 2; Remove-Item -LiteralPath ($env:LOCALAPPDATA + '\\Programs\\Branchport\\Setup.exe'); Get-ChildItem -LiteralPath ($env:LOCALAPPDATA + '\\Programs\\Branchport') -Directory -Recurse | Sort-Object FullName -Descending | Where-Object { -not (Get-ChildItem -LiteralPath $_.FullName -Force) } | Remove-Item; if (-not (Get-ChildItem -LiteralPath ($env:LOCALAPPDATA + '\\Programs\\Branchport') -Force)) { Remove-Item -LiteralPath ($env:LOCALAPPDATA + '\\Programs\\Branchport') }\"");
-    info.CreateNoWindow=true;info.UseShellExecute=false;Process.Start(info);return;
-   }
-   if(!test && !haveGit()){
-     if(MessageBox.Show("Install Git for Windows and Credential Manager through Windows Package Manager? This requires internet access.","Git required",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
-     string winget=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Microsoft","WindowsApps","winget.exe");
-     var git=Process.Start(winget,"install --id Git.Git --exact --source winget");
-     git.WaitForExit();
-     if(!haveGit())throw new Exception("Install Git for Windows with Credential Manager into the default location, then retry.");
-   }
-   Directory.CreateDirectory(home);
-   using(var zip=new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream("package"))){
-    foreach(var entry in zip.Entries){
-      var p=Path.GetFullPath(Path.Combine(home,entry.FullName));
-      if(!p.StartsWith(home+"\\"))throw new Exception("Invalid package path");
-      Directory.CreateDirectory(Path.GetDirectoryName(p));
-      entry.ExtractToFile(p,true);
-    }
-    File.WriteAllLines(list,zip.Entries.Select(e=>e.FullName));
-   }
-   if(test)return;
-   var setup=Path.Combine(home,"Setup.exe");
-   if(!String.Equals(self,setup,StringComparison.OrdinalIgnoreCase))File.Copy(self,setup,true);
-   links(false);
-   using(var reg=Registry.CurrentUser.CreateSubKey(key)){
-     reg.SetValue("DisplayName","Branchport");
-     reg.SetValue("DisplayVersion","VERSION_TEXT");
-     reg.SetValue("DisplayIcon",exe);
-     reg.SetValue("UninstallString",quote(setup)+" /remove");
-   }
-   if(desktopBusy()){
-     MessageBox.Show("Branchport VERSION_TEXT is installed.\n\nAnother copy is running. Choose Exit Application from its tray menu, then open Branchport from the Start menu.\n\nPortable libraries stay in their original Data folders.","Branchport",MessageBoxButtons.OK,MessageBoxIcon.Information);
-     return;
-   }
-   Process.Start(exe);
- }catch(Exception e){if(args.Contains("/extract"))throw;MessageBox.Show(e.Message,"Branchport");}
+ static int Main(string[] a){
+   try{
+     if(a.Length==6&&a[0]=="/upgrade"){Upgrade(a);return 0;}
+     if(a.Length==1&&a[0]=="git")return Git();
+     if(a.Length==2&&a[0]=="remove-check"){
+       string root=Path.GetFullPath(a[1]);
+       for(var dir=new DirectoryInfo(root);dir!=null;dir=dir.Parent)
+         if((dir.Attributes&FileAttributes.ReparsePoint)!=0)
+           throw new IOException("Removal stopped because the installation path contains a link.");
+       var pending=new System.Collections.Generic.Stack<DirectoryInfo>();
+       pending.Push(new DirectoryInfo(root));
+       while(pending.Count>0)
+         foreach(var item in pending.Pop().EnumerateFileSystemInfos()){
+           if((item.Attributes&FileAttributes.ReparsePoint)!=0)
+             throw new IOException("Removal stopped because the installation contains a link.");
+           if(item is DirectoryInfo)pending.Push((DirectoryInfo)item);
+         }
+       return 0;
+     }
+     if(a.Length==4&&a[0]=="check"){Check(a[1],a[2]=="1",long.Parse(a[3]));return 0;}
+     if(a.Length==3&&a[0]=="commit"){Commit(a[1],a[2]);return 0;}
+     if(a.Length==3&&a[0]=="elevate"&&System.Text.RegularExpressions.Regex.IsMatch(a[2],@"^/S /shared=[01]{2}$")){
+       using(var p=Process.Start(new ProcessStartInfo(a[1],a[2]){UseShellExecute=true,Verb="runas"})){
+         p.WaitForExit();return p.ExitCode;
+       }
+     }
+     if(a.Length==1&&a[0]=="busy"){
+       foreach(string name in new[]{"desktop.lock","app.lock"}){
+         string f=Path.Combine(local,"Branchport",name);
+         if(!File.Exists(f))continue;
+         try{
+           using(var reader=new StreamReader(File.Open(f,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))){
+             int id;
+             if(!int.TryParse(reader.ReadLine(),out id))continue;
+             using(var proc=Process.GetProcessById(id)){
+               if(Same(proc.ProcessName,"Branchport")){
+                 Console.WriteLine(proc.MainModule.FileName);
+                 return 1;
+               }
+             }
+           }
+         }catch(ArgumentException){}catch(InvalidOperationException){}
+       }
+       return 0;
+     }
+   }catch(Exception e){Console.WriteLine(e.Message);return 1;}
+   return 2;
  }
 }
-

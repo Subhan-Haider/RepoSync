@@ -1,7 +1,7 @@
 from desktop_ui import DesktopUI
 from inbox_ui import Preferences
 import design
-import update_ui,github
+import update_ui,github,onboarding
 import background
 from background_ui import BackgroundSettings
 from auto_settings import DownloadSettings,TITLE
@@ -507,6 +507,8 @@ class Window(QMainWindow,Explorer,DesktopUI):
         prefs.setStretch(0,1)
         prefs.setStretch(1,1)
         self.tray_update()
+        if os.name=='nt':
+            row(panel,button('Getting started',lambda:onboarding.Guide(self).exec()))
         row(v,label('Branchport   ·   '+github.VERSION,'muted'),None,button('Software Updates',self.updates.show) if os.name=='nt' else button('GitHub Releases',lambda:webbrowser.open('https://github.com/Subhan-Haider/Branchport/releases')),button('Quit Branchport',self.quit))
         v.addStretch()
 
@@ -985,7 +987,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         if self.keep.value() and self.keep.value()!=self.cfg.get('keep') and not self.ask('After successful backups, delete older verified versions beyond this limit?'):return
         old=self.cfg.get('interval')
         self.cfg.update({k:b.isChecked() for k,b in self.flags.items()})
-        self.cfg.update(default=self.default.text(),usb=self.usb.isChecked(),interval=self.interval.value(),keep=self.keep.value(),hours=self.hours.value())
+        self.cfg.update(default=self.default.text(),usb=self.usb.isChecked(),arrival_enabled=self.usb.isChecked(),interval=self.interval.value(),keep=self.keep.value(),hours=self.hours.value())
         self.db.save('config',self.cfg)
         if old!=self.cfg['interval'] and self.cfg['interval'] and self.db.rows('account'):self.all()
         self.theme()
@@ -1055,6 +1057,9 @@ if __name__=='__main__':
             os._exit(2)
         QMessageBox.warning(None,'Branchport',str(e))
     sys.excepthook=error
+    guide=False
+    if not smoke and os.name=='nt' and getattr(sys,'frozen',False) and '--portable' not in sys.argv:
+        guide=onboarding.preferences(db,root/'setup-options.json')
     w=Window(db)
     w.reveal_file=request
     if not smoke:
@@ -1065,6 +1070,8 @@ if __name__=='__main__':
         w.winId()
         if not hidden or not w.tray.isSystemTrayAvailable():
             w.show()
+            if guide and '--tray' not in sys.argv:
+                QTimer.singleShot(200,lambda:onboarding.Guide(w).exec())
         if '--updated' in sys.argv:
             import re
             uid=sys.argv[sys.argv.index('--updated')+1]
