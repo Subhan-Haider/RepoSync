@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(dir='.',ignore_cleanup_errors=True) as tmp:
     connected=dict(real)
     def local(d,r,account,push=False):
         return synchronize(d,r,account,str(src))
-    with patch('worker.synchronize',local),patch('worker.volumes',lambda:dict(connected)),patch('core.volumes',lambda:dict(connected)):
+    with patch('background.state',return_value=''),patch('worker.synchronize',local),patch('worker.volumes',lambda:dict(connected)),patch('core.volumes',lambda:dict(connected)):
         w=Worker(db)
         try:
             w.add('Sync',d['id'])

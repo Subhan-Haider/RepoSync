@@ -1,3 +1,4 @@
+from transfer import budget,throttle
 import ctypes, json, os, re, sqlite3, subprocess, threading, uuid
 from pathlib import Path
 from datetime import datetime
@@ -91,15 +92,24 @@ def run(*args,cwd=None,stdin=None,timeout=1800,anonymous=False,github_token=None
         env.update(GIT_CONFIG_GLOBAL='NUL',GIT_CONFIG_NOSYSTEM='1')
         options=['-c','http.followRedirects=false','-c','http.sslBackend=schannel',
                  '-c','protocol.allow=never','-c','protocol.https.allow=always']
-    proc=subprocess.run([exe,'-c','core.hooksPath=NUL','-c','credential.helper=',
-        *options,'-c','core.fsmonitor=false',*args],
-        cwd=cwd,input=stdin or '',capture_output=True,encoding='utf8',errors='replace',
-        timeout=timeout,env=env,creationflags=subprocess.CREATE_NO_WINDOW)
+    network=any(arg in ('clone','fetch','push') for arg in args)
+    with throttle(env,network) as proxy:
+        with subprocess.Popen([exe,'-c','core.hooksPath=NUL','-c','credential.helper=',
+            *options,*proxy,'-c','core.fsmonitor=false',*args],cwd=cwd,stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,stderr=subprocess.PIPE,encoding='utf8',errors='replace',
+            env=env,creationflags=subprocess.CREATE_NO_WINDOW) as proc:
+            try:
+                budget.attach(proc)
+                stdout,stderr=proc.communicate(stdin or '',timeout=timeout if not proxy else max(timeout,86400))
+            except BaseException:
+                proc.kill()
+                proc.communicate()
+                raise
     if proc.returncode:
         if github_token:
             raise RuntimeError('GitHub transfer failed. Check your connection, app installation and Contents permission.')
-        raise RuntimeError(proc.stderr.strip()[-900:] or 'Git operation failed')
-    return proc.stdout.strip()
+        raise RuntimeError(stderr.strip()[-900:] or 'Git operation failed')
+    return stdout.strip()
 
 def uid():
     return uuid.uuid4().hex

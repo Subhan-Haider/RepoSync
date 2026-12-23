@@ -3,7 +3,7 @@ Set-Location "$PSScriptRoot\.."
 $stage = Join-Path 'dist' ('v' + (Get-Content VERSION -Raw).Trim())
 if (Test-Path $stage) { $stage += '-' + [guid]::NewGuid().ToString('N').Substring(0,8) }
 Write-Host "Staging desktop app in $stage"
-python -m PyInstaller --distpath $stage --clean --windowed --add-data "src/fonts;fonts" --name Branchport --exclude-module numpy --exclude-module pandas --exclude-module matplotlib --exclude-module scipy --exclude-module tkinter --exclude-module PIL src/app.py
+python -m PyInstaller --distpath $stage --clean --collect-all winrt --windowed --add-data "src/fonts;fonts" --name Branchport --exclude-module numpy --exclude-module pandas --exclude-module matplotlib --exclude-module scipy --exclude-module tkinter --exclude-module PIL src/app.py
 if ($LASTEXITCODE) {throw "Packaging failed"}
 python -c "import zipfile,pathlib,sys;root=pathlib.Path(sys.argv[1])/'Branchport';z=zipfile.ZipFile('build/package.zip','w',8);[z.write(f,f.relative_to(root)) for f in root.rglob('*') if f.is_file()];z.close()" $stage
 if ($LASTEXITCODE) {throw "Compression failed"}

@@ -1,4 +1,7 @@
-import queue,time,traceback
+from concurrent.futures import ThreadPoolExecutor
+import background
+from transfer import budget
+import queue,time
 from PySide6.QtCore import QObject,Signal
 import automatic,github,reports,backup,public
 from sync import *
@@ -16,6 +19,10 @@ class Worker(QObject):
         self.db=db
         self.jobs=queue.Queue()
         self.pending=set()
+        self.hold=''
+        self.errors=set()
+        self.active=set()
+        self.wake=threading.Event()
         self.stop=False
         self.paused=db.get('config',1,{}).get('paused',False)
         self.queue_lock=threading.Lock()
@@ -31,6 +38,14 @@ class Worker(QObject):
         with self.queue_lock:
             if job in self.pending or (k=='Sync' and ('Sync',i,'' if extra else 'manual') in self.pending):
                 return
+            if k in ('Sync','Refresh','Backup','Check'):
+                key=k+':'+str(i)
+                item=self.db.get('task',key,{})
+                if item.get('due',0)>time.time() and not extra:
+                    return
+                if any(j[:2]==(k,i) for j in self.pending):
+                    return
+                self.db.save('task',dict(item,id=key,kind=k,target=i,extra=extra,due=0))
             self.pending.add(job)
             self.total+=1
             self.jobs.put(job)
@@ -43,9 +58,25 @@ class Worker(QObject):
         if self.drives!=drives:
             self.drives=drives
             self.changed.emit()
-        if self.paused:
+        if self.paused or self.hold=='On battery':
             return
         t=time.time()
+        for task in db.rows('task'):
+            k,i=task['kind'],task['target']
+            if task.get('due',0)>t:
+                continue
+            if k=='Refresh':
+                if t<db.get('rate',i,{}).get('until',0):
+                    continue
+                obj=db.get('account',i)
+            else:
+                obj=db.get('dest',i)
+                if obj and obj['volume'] not in drives:
+                    continue
+            if not obj:
+                db.remove('task',task['id'])
+            else:
+                self.add(k,i,task['extra'])
         auto=automatic.settings(db)
         interval=cfg.get('interval',0)
         for a in db.rows('account'):
@@ -56,13 +87,17 @@ class Worker(QObject):
                 self.add('Refresh',a['id'])
         self.first_scan=False
         for d in db.rows('dest'):
+            if d['id'] in self.active:
+                continue
             if d['volume'] not in drives:
                 if d['status']!='Offline':
                     d.update(status='Offline',retry=True)
                     db.save('dest',d)
                     self.dirty=True
                 continue
-            if d.get('automatic'):
+            if d['volume'] in online and d['status']=='Offline' and d.get('requested'):
+                self.add('Sync',d['id'],'manual')
+            elif d.get('automatic'):
                 if (d['status']!='Review' and automatic.allowed(auto,d,db.get('repo',d['repo']))
                         and (t>=d.get('next',0) or d['status'] in ('Offline','Running'))):
                     self.add('Sync',d['id'])
@@ -189,16 +224,76 @@ class Worker(QObject):
                 return d['path']+' '+d.get('hash','')
         return ''
 
+    def perform(self,job):
+        k,i,extra=job
+        key=k+':'+str(i)
+        name=str(i)
+        try:
+            d=self.db.get('dest',i)
+            if d:
+                name=self.db.get('repo',d['repo'])['name']
+            self.progress.emit(k+'   '+name,self.total-len(self.pending),self.total)
+            detail=self.execute(*job)
+            self.db.log(k,name,'OK',detail or '')
+            self.errors.discard(key)
+            self.db.remove('task',key)
+        except Exception as e:
+            self.errors.add(key)
+            task=self.db.get('task',key)
+            if task and not isinstance(e,(Conflict,ValueError)):
+                attempts=task.get('attempts',0)+1
+                delay=min(3600,30*2**min(7,attempts-1))
+                if k=='Refresh':
+                    delay=max(delay,self.db.get('rate',i,{}).get('until',0)-time.time())
+                task.update(due=time.time()+delay,attempts=attempts,extra='manual' if extra=='manual' else '')
+                self.db.save('task',task)
+                self.db.log(k,name,'Retry',f'{e} (in {int(delay)} s)')
+            else:
+                self.db.remove('task',key)
+                self.db.log(k,name,'Failed',str(e))
+            if k not in ('Sync','Refresh','Backup') or (extra and not task):
+                self.message.emit(k+' failed',str(e))
+        finally:
+            with self.queue_lock:
+                self.active.discard(i)
+                self.pending.discard(job)
+                self.dirty=True
+                if not self.pending:
+                    self.total=0
+                    self.progress.emit('Queue finished',0,0)
+
     def loop(self):
+        pool=ThreadPoolExecutor(max_workers=6,thread_name_prefix='Git')
+        cfg={}
+        waiting=None
+        deferred=[]
         tick=0
         report=0
         retry_report=0
         while not self.stop:
             try:
-                if time.time()>tick:
-                    tick=time.time()+4
+                if time.time()>tick or self.wake.is_set():
+                    cfg=self.db.get('config',1,{})
+                    tick=time.time()+5
+                    budget.configure(cfg)
+                    hold=background.state(cfg)
+                    if hold!=self.hold or self.wake.is_set():
+                        self.db.log('Background','Scheduler',hold or 'Resumed','')
+                        if self.hold=='Offline' and not hold:
+                            for task in self.db.rows('task'):
+                                if task['kind']!='Backup' and task['target'] not in self.active:
+                                    task['due']=0
+                                    self.db.save('task',task)
+                        self.hold=hold
+                        self.wake.clear()
+                        self.changed.emit()
+                    if not self.hold and deferred:
+                        for item in deferred:
+                            self.jobs.put(item)
+                        deferred.clear()
                     self.schedule()
-                if (self.dirty and (self.jobs.empty() or time.time()>report)) or (retry_report and time.time()>=retry_report):
+                    self.errors.discard('Scheduler')
+                if (self.dirty and (not self.pending or time.time()>report)) or (retry_report and time.time()>=retry_report):
                     self.dirty=False
                     report=time.time()+60
                     self.changed.emit()
@@ -210,35 +305,32 @@ class Worker(QObject):
                         retry_report=0
                     elif not enabled:
                         retry_report=0
-                if self.paused:
-                    time.sleep(.3)
+                if self.paused or self.hold=='On battery' or len(self.active)>=cfg.get('parallel',1):
+                    time.sleep(.25)
                     continue
-                try:
-                    job=self.jobs.get(timeout=.5)
-                except queue.Empty:
+                if waiting is None:
+                    try:
+                        waiting=self.jobs.get(timeout=.5)
+                    except queue.Empty:
+                        continue
+                k,i,extra=waiting
+                if self.hold and k in ('Sync','Refresh','Check','Push','Switch','Lookup','Search'):
+                    deferred.append(waiting)
+                    waiting=None
                     continue
-                k,i,extra=job
-                name=str(i)
-                d=self.db.get('dest',i)
-                if d:
-                    name=self.db.get('repo',d['repo'])['name']
-                self.progress.emit(k+'   '+name,self.total-len(self.pending),self.total)
-                try:
-                    detail=self.execute(*job)
-                    self.db.log(k,name,'OK',detail or '')
-                except Exception as e:
-                    self.db.log(k,name,'Failed',str(e))
-                    if k not in ('Sync','Refresh','Backup') or extra:
-                        self.message.emit(k+' failed',str(e))
-                finally:
-                    with self.queue_lock:
-                        self.pending.discard(job)
-                        self.dirty=True
-                        if not self.pending:
-                            self.total=0
-                            self.progress.emit('Queue finished',0,0)
+                if k=='Sync':
+                    self.active.add(i)
+                    pool.submit(self.perform,waiting)
+                elif self.active:
+                    time.sleep(.1)
+                    continue
+                else:
+                    self.perform(waiting)
+                waiting=None
             except Exception as e:
+                self.errors.add('Scheduler')
                 self.db.log('System','Worker','Failed',str(e))
                 self.changed.emit()
                 time.sleep(1)
+        pool.shutdown(wait=True)
         self.finished.emit()

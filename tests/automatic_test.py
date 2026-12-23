@@ -75,11 +75,12 @@ with tempfile.TemporaryDirectory(dir='.',ignore_cleanup_errors=True) as tmp:
     def local(d,r,account,**opts):
         synchronize(d,r,account,str(src))
     with patch('worker.synchronize',local):
-        w.execute(*second)
+        w.perform(second)
         w.schedule()
         assert w.jobs.get_nowait()==first
         w.pending.clear()
-        w.execute(*first)
+        w.perform(first)
+        assert not db.rows('task')
         assert len(notices)==2
         commit('second')
         for d in db.rows('dest'):
@@ -93,7 +94,7 @@ with tempfile.TemporaryDirectory(dir='.',ignore_cleanup_errors=True) as tmp:
         assert w.jobs.qsize()==2
         for _ in range(2):
             job=w.jobs.get()
-            w.execute(*job)
+            w.perform(job)
             assert (owned(db.get('dest',job[1]))/'file').read_text()=='second'
         repo(5,'occupied')
         automatic.discover(db,'one')
