@@ -212,7 +212,7 @@ class DesktopUI:
         layout.addWidget(results)
         layout.addWidget(ui.caption('Enter to open    ·    Esc to close    ·    Ctrl+B to toggle navigation'))
         items=[(self.nav.item(i).text(),lambda i=i:self.open_page(i)) for i in range(self.nav.count())]
-        items.extend([('Publishing center',self.publish_center),('Notifications',self.view_notifications),
+        items.extend([('Connect another GitHub account',self.connect_account),('Publishing center',self.publish_center),('Notifications',self.view_notifications),
                       ('Import repository',self.import_url),('Background and startup',self.configure_background),
                       ('Automatic downloads',self.configure_downloads),('View active downloads',self.view_jobs)])
         items.extend((r['name'],lambda n=r['name']:self.locate(n)) for r in self.db.rows('repo'))

@@ -1,5 +1,9 @@
 # Branchport release notes
 
+## 1.7.2 — GitHub account controls
+
+- Hide Connect GitHub when an account is connected. Use Quick search to connect another account.
+
 ## 1.7.1 — Control polish
 
 - Fix clipped spin and time controls across settings and scheduling dialogs.

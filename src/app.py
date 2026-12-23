@@ -429,7 +429,8 @@ class Window(QMainWindow,Explorer,DesktopUI):
         v=self.page('')
         profile=button('View profile',lambda:webbrowser.open('https://github.com/'+self.selected(self.accounts)))
         disconnect=button('Disconnect',self.disconnect)
-        row(v,label('GitHub accounts','section'),None,profile,disconnect,button('Connect GitHub',self.connect_account))
+        self.settings_connect=button('Connect GitHub',self.connect_account)
+        row(v,label('GitHub accounts','section'),None,profile,disconnect,self.settings_connect)
         self.accounts=self.grid(v,'GitHub account|Profile name|Last refresh|Access')
         self.accounts.setMaximumHeight(124)
         self.accounts.setMinimumHeight(80)
@@ -462,7 +463,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         prefs.setStretch(0,1)
         prefs.setStretch(1,1)
         self.tray_update()
-        row(v,label('Branchport   ·   1.7.1','muted'),None,button('Quit Branchport',self.quit))
+        row(v,label('Branchport   ·   1.7.2','muted'),None,button('Quit Branchport',self.quit))
         v.addStretch()
 
     def configure_background(self):
@@ -614,6 +615,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.access_note.setVisible(bool(issues))
         self.access_link.setVisible(bool(issues))
         self.account.display(accounts[-1] if accounts else None)
+        self.settings_connect.setVisible(not accounts)
         self.sign_in.setVisible(not accounts)
         self.sign_out.setVisible(bool(accounts))
         self.accounts.fill([(a['id'],'@'+a.get('login',a['id']),a.get('name',''),a['last'],a.get('error') or ('Reconnect' if a.get('expires') and a['expires']<=datetime.now().timestamp() else 'Connected')) for a in accounts])

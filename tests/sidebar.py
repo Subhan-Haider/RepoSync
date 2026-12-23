@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory(dir='.') as root:
     db.save('account',account)
     w=Window(db)
     try:
+        assert w.settings_connect.isHidden()
         assert w.sign_in.isHidden() and not w.sign_out.isHidden()
         assert w.account.text()=='@'+account['login']
         original=w.account.icon().cacheKey()
@@ -32,6 +33,7 @@ with tempfile.TemporaryDirectory(dir='.') as root:
             confirm.return_value=True
             w.sign_out.click()
             remove.assert_called_once_with(account['id'])
+            assert not w.settings_connect.isHidden()
             assert not db.rows('account') and w.sign_out.isHidden() and not w.sign_in.isHidden()
         print('PASS saved profile, cancelled logout, confirmed logout and Connect GitHub restoration')
     finally:
