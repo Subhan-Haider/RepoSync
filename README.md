@@ -1,4 +1,4 @@
-# Branchport 1.7.9
+# Branchport 1.8.0
 
 ## Desktop navigation
 
@@ -68,7 +68,7 @@ The default light theme uses bundled [Inter](src/fonts/OFL.txt). Select Dark the
 7. **Reports & exports** writes seven inventory and history files to %LOCALAPPDATA%\Branchport\Reports. Export a copy to a safe drive, especially backup-manifest.json. After reinstalling, recover a trusted manifest, reconnect GitHub, then review drive mappings. CSV and XLSX imports merge tags, category and unused owner/repository paths by known ID. They cannot restore a Git database.
 8. Exit from the tray before installing a newer build over this version. Uninstall via Windows Installed apps. Keep personal files outside the program directory. The SQLite database, reports, backup roots, repositories and shared Git credentials survive uninstall. Disconnecting stops this app using an account. Revoke OAuth in GitHub or remove shared credentials separately if needed.
 
-For portable use, copy the entire **dist\v1.7.9\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Disable startup before moving a portable folder. Windows credentials remain machine-specific.
+For portable use, copy the entire **dist\v1.8.0\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Disable startup before moving a portable folder. Windows credentials remain machine-specific.
 
 ## Data protection
 
@@ -108,9 +108,24 @@ Each build stages the desktop app in a fresh versioned directory under dist and 
 
 Download the installer and SHA256SUMS.txt from [GitHub Releases](https://github.com/Subhan-Haider/Branchport/releases). Compare the checksum with the output of `Get-FileHash .\Branchport-Setup.exe -Algorithm SHA256` before installing.
 
-1. Update VERSION, the displayed app version in src/app.py, installer version strings and assembly metadata in scripts/Setup.cs, and CHANGELOG.md.
-2. Run the tests and build above, then run `.\scripts\verify-release.ps1` to extract the packaged installer and smoke-test the desktop application.
-3. Commit the reviewed changes and push main. Publish a GitHub Release against that commit with a tag matching VERSION prefixed by v, such as v1.0.0.
-4. The Windows release workflow checks out that tag, runs the tests, builds and smoke-tests Setup, and uploads Branchport-Setup.exe and SHA256SUMS.txt. Check Actions before distributing binaries. A manual workflow run can rebuild an existing release and replace those two assets.
+1. Set VERSION to a new SemVer value, for example 1.9.0 or 1.9.0-beta.1. Add a matching heading such as `## 1.9.0 — Storage improvements` to CHANGELOG.md with user-facing release notes. The desktop app and Setup read the same version.
+2. Run the tests above, `python tests/updates_test.py`, the build and `./scripts/verify-release.ps1`. Commit only reviewed source changes. Push main, then run the following in PowerShell.
 
-Keep build and dist out of Git. GitHub provides the source archives for each tag. This private project uses the [Apache License 2.0](LICENSE). Dependencies retain their respective licenses.
+~~~powershell
+$tag = 'v' + (Get-Content VERSION -Raw).Trim()
+git tag $tag
+git push origin $tag
+~~~
+
+3. Check Windows release in Actions. It tests, builds, extracts and smoke-tests the installer before signing. It uploads Setup, SHA256SUMS.txt, update.json and both detached .sig files to a draft before publication. A prerelease suffix selects the beta channel. Rerun a failed job for the same reviewed tag if unpublished. Use a fresh version for corrections. Keep release tags, workflow changes and repository write access restricted to trusted maintainers.
+4. BRANCHPORT_SIGNING_KEY is an Actions secret containing a base64 Ed25519 seed. Only its public key ships. Losing or replacing this secret requires a trusted transition release signed with the old key or a new manual installation. No Authenticode certificate is included. Windows may show Unknown publisher. The checksum alone does not authenticate a manual download.
+
+## Software Updates
+
+Builds before 1.8 require a one-time manual upgrade. Exit from the tray first. Keep portable installs in their existing folder with Data intact and use --portable. Under Settings → Software Updates, checks and full downloads default on, installation defaults to manual. Select automatic installation for tray idle or exit. Exit installation restarts the app. Remind Me Later defers automatic installation for a day. Stable excludes prereleases. Beta also accepts newer stable releases. Checks require a connected GitHub account with Contents read access to the private Branchport repository. Renew expired access in Settings.
+
+The Windows x64 PyInstaller package uses full HTTPS downloads. It has no blockmap support. The app authenticates a signed manifest and installer and checks SHA-256 before launch. Failed transfers restart from byte zero with backoff. Update history is in SQLite. Settings use a separate record in the existing items table with no destructive schema migration. Back up Data before upgrading.
+
+Setup stages and smoke-tests beside the executable, waits for workers to stop before replacement, and retains the old binaries in .previous-* for recovery. See Updates/<version>/install.log under the data folder. A failed launch can roll back automatically. For a power loss during replacement or unconfirmed startup, exit all instances, preserve both folders and restore missing or previous program files from the matching .previous-* directory. Never replace Data or user projects. Old packages and previous binaries consume space until manually archived or removed after verification.
+
+Keep build and dist out of Git. This private project uses the [Apache License 2.0](LICENSE).

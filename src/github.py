@@ -79,32 +79,6 @@ def refresh(db,account):
     profile.update(last=now(),count=len(found),error='')
     db.save('account',profile)
 
-VERSION='1.7.9'
-
-def check_version(db,account,inbox):
-    # Only use a device account which can already see the private release project.
-    profile=db.get('account',account,{})
-    if not profile.get('device') or db.get('release_check',account,{}).get('next',0)>time.time():
-        return
-    if not any(r['name'].casefold()=='subhan-haider/branchport' and account in r['accounts'] for r in db.rows('repo')):
-        return
-    state=dict(id=account,next=time.time()+21600)
-    try:
-        url='https://api.github.com/repos/Subhan-Haider/Branchport/releases?per_page=30'
-        req=urllib.request.Request(url,headers={'User-Agent':'Branchport','Authorization':'Bearer '+access(profile)})
-        with urllib.request.build_opener(NoRedirect).open(req,timeout=12) as response:
-            releases=json.load(response)
-        versions=[tuple(map(int,item['tag_name'].lstrip('v').split('.'))) for item in releases
-                  if not item.get('draft') and re.fullmatch(r'v?[0-9]+[.][0-9]+[.][0-9]+',item['tag_name'])]
-        latest=max(versions,default=(0,))
-        if latest>tuple(map(int,VERSION.split('.'))):
-            version='.'.join(map(str,latest))
-            if db.get('release_check','latest',{}).get('version')!=version:
-                inbox.post('version','Branchport '+version,'Open GitHub Releases to review this version.')
-                db.save('release_check',dict(id='latest',version=version))
-    except Exception as e:
-        if isinstance(e,urllib.error.HTTPError) and e.code in (403,429):
-            until=max(int(time.time())+int(e.headers.get('Retry-After',60)),int(e.headers.get('X-RateLimit-Reset',0)))
-            db.save('rate',dict(id=account,until=until))
-        db.log('Release check',account,'Failed',str(e))
-    db.save('release_check',state)
+import sys
+from pathlib import Path
+VERSION=(Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parents[1]))/'VERSION').read_text().strip()

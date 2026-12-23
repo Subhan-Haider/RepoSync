@@ -135,8 +135,6 @@ class Worker(QObject):
                         if rid not in known:
                             self.inbox.post('new',repo['name'])
                 automatic.discover(db,i)
-                if self.inbox.settings().get('version',True):
-                    github.check_version(db,i,self.inbox)
                 self.changed.emit()
             except Exception as err:
                 a=db.get('account',i)

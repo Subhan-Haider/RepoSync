@@ -5,6 +5,7 @@ from core import uid
 
 # Title, preference, severity and destination page.
 EVENTS={
+    'installed':('Branchport updated','version','info',9),
     'new':('New repository detected','new','info',1),
     'download':('Repository downloaded','download','success',4),
     'update':('Repository update available','update','info',3),

@@ -1,5 +1,9 @@
 # Branchport release notes
 
+## 1.8.0 — Signed update preview
+
+- Introduce private release discovery, selective background installation and rollback for Windows x64.
+
 ## 1.7.9 — Notification actions
 
 - Open report folders directly from notifications, including older exports. Keep paths on one line and preserve selection during refresh.

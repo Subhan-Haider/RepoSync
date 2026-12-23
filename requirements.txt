@@ -6,3 +6,5 @@ winrt-Windows.Networking.Connectivity==4!10.0.28000.3231
 winrt-runtime==4.2.1
 winrt-Windows.UI.Notifications==4!10.0.28000.3231
 winrt-Windows.Data.Xml.Dom==4!10.0.28000.3231
+semver==3.0.4
+PyNaCl==1.6.2

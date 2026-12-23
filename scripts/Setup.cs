@@ -6,9 +6,10 @@ using System.Diagnostics;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using System.Reflection;
-[assembly:AssemblyVersion("1.7.9.0")]
+[assembly:AssemblyVersion("BUILD_NUMBER.0")]
+[assembly:AssemblyInformationalVersion("VERSION_TEXT")]
 [assembly:AssemblyProduct("Branchport")]
-class Setup {
+partial class Setup {
  static string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Branchport");
  static string key=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Branchport";
  static string exe=Path.Combine(home,"Branchport.exe");
@@ -29,10 +30,11 @@ class Setup {
  }
  [STAThread] static void Main(string[] args){
  try{
+   if(args.Length==5 && args[0]=="/upgrade"){Upgrade(args);return;}
    bool remove=args.Contains("/remove"),test=args.Contains("/extract");
    if(test)home=Path.GetFullPath(args[1]);
    if(!test){
-    if(MessageBox.Show(remove?"Remove Branchport? Your library, backups and repositories will stay in place.":"Install or update Branchport 1.7.9 for your account?\n"+home+"\nRequires Git for Windows with Credential Manager.","Branchport",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+    if(MessageBox.Show(remove?"Remove Branchport? Your library, backups and repositories will stay in place.":"Install or update Branchport VERSION_TEXT for your account?\n"+home+"\nRequires Git for Windows with Credential Manager.","Branchport",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
     if(Process.GetProcessesByName("Branchport").Length>0)throw new Exception("Quit Branchport from the tray first.");
    }
    var self=Application.ExecutablePath;
@@ -74,7 +76,7 @@ class Setup {
    links(false);
    using(var reg=Registry.CurrentUser.CreateSubKey(key)){
      reg.SetValue("DisplayName","Branchport");
-     reg.SetValue("DisplayVersion","1.7.9");
+     reg.SetValue("DisplayVersion","VERSION_TEXT");
      reg.SetValue("DisplayIcon",exe);
      reg.SetValue("UninstallString",quote(setup)+" /remove");
    }

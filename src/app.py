@@ -1,6 +1,7 @@
 from desktop_ui import DesktopUI
 from inbox_ui import Preferences
 import design
+import update_ui,github
 import background
 from background_ui import BackgroundSettings
 from auto_settings import DownloadSettings,TITLE
@@ -106,6 +107,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.db=db
         self.cfg=db.get('config',1,{'id':1})
         self.worker=Worker(db)
+        self.updates=update_ui.Manager(self)
         self.worker.changed.connect(self.render)
         self.worker.progress.connect(self.progress)
         self.worker.message.connect(self.show_text)
@@ -502,7 +504,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         prefs.setStretch(0,1)
         prefs.setStretch(1,1)
         self.tray_update()
-        row(v,label('Branchport   ·   1.7.9','muted'),None,button('Quit Branchport',self.quit))
+        row(v,label('Branchport   ·   '+github.VERSION,'muted'),None,button('Software Updates',self.updates.show),button('Quit Branchport',self.quit))
         v.addStretch()
 
     def configure_background(self):
@@ -995,6 +997,8 @@ class Window(QMainWindow,Explorer,DesktopUI):
         super().changeEvent(e)
         if e.type()==QEvent.WindowStateChange and self.isMinimized() and self.cfg.get("background",True) and self.tray.isSystemTrayAvailable():QTimer.singleShot(0,self.hide)
     def quit(self):
+        self.updates.visible=self.isVisible()
+        self.updates.stop.set()
         self.save_columns()
         self.guard=background.supervise(self.guard,False)
         self.menu.setEnabled(False)
@@ -1049,6 +1053,21 @@ if __name__=='__main__':
         w.winId()
         if not hidden or not w.tray.isSystemTrayAvailable():
             w.show()
+        if '--updated' in sys.argv:
+            import re
+            uid=sys.argv[sys.argv.index('--updated')+1]
+            if re.fullmatch('[a-f0-9]{32}',uid):
+                stage=Path(sys.executable).parent/('.update-'+uid)
+                if stage.is_dir():
+                    (stage/'started').touch()
+                    w.updates.log('Installed',github.VERSION)
+                    if w.updates.cfg.get('installed',True):
+                        w.inbox.post('installed','Branchport '+github.VERSION)
+        if '--rollback' in sys.argv:
+            w.updates.cfg['auto']=False
+            db.save('updates',w.updates.cfg)
+            w.updates.status='Update failed. Previous version restored. Automatic installation paused.'
+            w.updates.log('Rollback',w.updates.status)
     if smoke:
         for i in range(10):
             w.nav.setCurrentRow(i)
@@ -1062,6 +1081,13 @@ if __name__=='__main__':
     background.supervise(w.guard,False)
     w.worker.stop=True
     w.worker.thread.join()
+    w.updates.stop.set()
+    if hasattr(w.updates,'thread'):
+        w.updates.thread.join()
+    try:
+        w.updates.handoff()
+    except Exception as exc:
+        w.updates.log('Install failed',str(exc))
     db.db.close()
     lock.unlock()
     desktop.unlock()
