@@ -1,6 +1,6 @@
 import queue,time,traceback
 from PySide6.QtCore import QObject,Signal
-import github,reports,backup,public
+import automatic,github,reports,backup,public
 from sync import *
 
 class Worker(QObject):
@@ -9,6 +9,7 @@ class Worker(QObject):
     message=Signal(str,str)
     results=Signal(str,object)
     update_notice=Signal(str)
+    downloaded=Signal(str)
     finished=Signal()
     def __init__(self,db):
         super().__init__()
@@ -45,9 +46,12 @@ class Worker(QObject):
         if self.paused:
             return
         t=time.time()
+        auto=automatic.settings(db)
         interval=cfg.get('interval',0)
         for a in db.rows('account'):
             due=(self.first_scan and a.get('device')) or (interval and t>=a.get('next',0))
+            if auto.get('enabled') and t>=a.get('scanned',0)+auto['seconds']:
+                due=True
             if due and t>=db.get('rate',a['id'],{}).get('until',0):
                 self.add('Refresh',a['id'])
         self.first_scan=False
@@ -58,7 +62,11 @@ class Worker(QObject):
                     db.save('dest',d)
                     self.dirty=True
                 continue
-            if (interval and (t>=d.get('next',0) or (cfg.get('usb',True) and d['volume'] in online))) or d['status']=='Running' or (d.get('retry') and d.get('requested')):
+            if d.get('automatic'):
+                if (d['status']!='Review' and automatic.allowed(auto,d,db.get('repo',d['repo']))
+                        and (t>=d.get('next',0) or d['status'] in ('Offline','Running'))):
+                    self.add('Sync',d['id'])
+            elif (interval and (t>=d.get('next',0) or (cfg.get('usb',True) and d['volume'] in online))) or d['status']=='Running' or (d.get('retry') and d.get('requested')):
                 self.add('Sync',d['id'])
             if cfg.get('hours') and d.get('last') and t>=d.get('backupNext',0):
                 self.add('Backup',d['id'])
@@ -76,6 +84,7 @@ class Worker(QObject):
                 if time.time()<db.get('rate',i,{}).get('until',0):
                     raise ValueError('GitHub rate limit. Waiting for reset.')
                 github.refresh(db,i)
+                automatic.discover(db,i)
                 self.changed.emit()
             except Exception as err:
                 a=db.get('account',i)
@@ -86,6 +95,7 @@ class Worker(QObject):
             finally:
                 a=db.get('account',i)
                 if a:
+                    a['scanned']=time.time()
                     a['next']=time.time()+max(300,cfg.get('interval',0))
                     db.save('account',a)
         elif k=='Export':
@@ -130,12 +140,18 @@ class Worker(QObject):
                 if errors:
                     raise ValueError('\n'.join(errors))
             else:
+                auto=automatic.settings(db)
+                managed=d.get('automatic') and k=='Sync' and not extra
+                if managed and not automatic.allowed(auto,d,r):
+                    return 'Automatic download paused'
+                initial=d.get('automatic') and not d.get('last')
                 previous=d.get('hash')
                 old_status=d['status']
                 d.update(status='Running',error='',requested=bool(extra) or d.get('requested',False))
                 db.save('dest',d)
                 try:
-                    account=next((a for a in r['accounts'] if db.get('account',a)),None)
+                    accounts=[a for a in r['accounts'] if db.get('account',a)]
+                    account=accounts[d.get('attempts',0)%len(accounts)] if accounts else None
                     if not account and not r.get('imported'):
                         raise Conflict('Reconnect or refresh your GitHub account')
                     opts={}
@@ -150,14 +166,23 @@ class Worker(QObject):
                         self.update_notice.emit(r['name']+' has new commits. Select Sync to update.')
                     elif previous and previous!=d.get('hash') and k=='Sync':
                         self.update_notice.emit(r['name']+' updated to '+d['hash'][:8])
-                    d.update(retry=False,requested=False)
+                    d.update(retry=False,requested=False,attempts=0)
+                    if initial and auto.get('notify'):
+                        self.downloaded.emit(r['name']+' downloaded to '+d['path'])
                 except Exception as e:
+                    if managed:
+                        d['attempts']=d.get('attempts',0)+1
                     offline=d['volume'] not in volumes()
                     d.update(status='Offline' if offline else 'Review' if isinstance(e,Conflict) else 'Error',
                              error=str(e),retry=offline)
                     raise
                 finally:
                     d['next']=time.time()+max(cfg.get('interval',0),30)
+                    if d.get('automatic'):
+                        delay=auto.get('seconds',300)
+                        if d.get('attempts'):
+                            delay=min(3600,30*2**min(7,d['attempts']-1))
+                        d['next']=time.time()+delay
                     db.save('dest',d)
                 return d['path']+' '+d.get('hash','')
         return ''
@@ -174,7 +199,8 @@ class Worker(QObject):
                     self.dirty=False
                     report=time.time()+60
                     self.changed.emit()
-                    if self.db.get('config',1,{}).get('reports',True):
+                    auto=automatic.settings(self.db)
+                    if self.db.get('config',1,{}).get('reports',True) or (auto.get('enabled') and auto.get('reports')):
                         reports.export(self.db,self.db.root/'Reports')
                 if self.paused:
                     time.sleep(.3)
