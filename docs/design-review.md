@@ -4,7 +4,7 @@
 
 This review uses official interface tours, annotated screenshots and documentation. It does not assume hands-on access to the other desktop clients.
 
-| Reference | Pattern applied to Branchport |
+| Reference | Pattern applied to RepoSync |
 | --- | --- |
 | [Linear Inbox](https://linear.app/docs/inbox) | Keep a persistent inbox with actionable selection, read state and quiet delivery. |
 | [GitHub Desktop](https://docs.github.com/en/desktop/making-changes-in-a-branch/viewing-the-branch-history-in-github-desktop) | Keep the selected repository visible when going from a list to details and history. |
@@ -38,4 +38,4 @@ Captured all ten existing views at 1080 × 700 in an isolated library. Reviewed 
 
 Captured the ten pages before and after, plus notification preferences, inbox, quick search, repository details and publishing dialogs. Tested light and dark themes at two window sizes and Qt scale factors of 1.5 and 2.0. The shell scrolls on smaller displays. Windows native display scaling and screen-reader behavior still depend on the host configuration.
 
-The Windows toast sender was verified against Windows notification history. Toast actions route to the running desktop process. After a full exit, Windows can retain notifications but activating them may require reopening Branchport manually. Release checks require an authorized account with access to the private Branchport repository. The GitHub and Windows permissions remain unchanged.
+The Windows toast sender was verified against Windows notification history. Toast actions route to the running desktop process. After a full exit, Windows can retain notifications but activating them may require reopening RepoSync manually. Release checks require an authorized account with access to the private RepoSync repository. The GitHub and Windows permissions remain unchanged.

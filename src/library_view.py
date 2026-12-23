@@ -107,7 +107,7 @@ class RepositoryCells(QStyledItemDelegate):
                     text=datetime.fromisoformat(text).astimezone().strftime('%b %d, %Y').replace(' 0',' ')
                 except ValueError:
                     pass
-            write(text or '—',x,y,13,False,muted if col in (3,4,5) else ink)
+            write(text or '-',x,y,13,False,muted if col in (3,4,5) else ink)
         p.restore()
 
 class FilterBox(QComboBox):

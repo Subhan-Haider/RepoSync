@@ -7,30 +7,30 @@ RequestExecutionLevel user
 !include FileFunc.nsh
 !include WinVer.nsh
 !include x64.nsh
-!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Branchport"
+!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\RepoSync"
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
-!define REPO "https://github.com/Subhan-Haider/Branchport"
+!define REPO "https://github.com/Subhan-Haider/RepoSync"
 !define BRIDGE "$PLUGINSDIR\Bridge.exe"
-Name "Branchport"
-Caption "Branchport Setup"
+Name "RepoSync"
+Caption "RepoSync Setup"
 !ifndef OUTPUT
-!define OUTPUT "..\dist\Branchport-Setup.exe"
+!define OUTPUT "..\dist\RepoSync-Setup.exe"
 !endif
 OutFile "${OUTPUT}"
-InstallDir "$LOCALAPPDATA\Programs\Branchport"
+InstallDir "$LOCALAPPDATA\Programs\RepoSync"
 VIProductVersion "${NUMERIC}.0"
-VIAddVersionKey "ProductName" "Branchport"
+VIAddVersionKey "ProductName" "RepoSync"
 VIAddVersionKey "CompanyName" "Subhan-Haider (project maintainer)"
-VIAddVersionKey "FileDescription" "Branchport Setup"
+VIAddVersionKey "FileDescription" "RepoSync Setup"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "Apache License 2.0 | See included notices"
-BrandingText "Branchport   /   ${VERSION}"
+BrandingText "RepoSync   /   ${VERSION}"
 SetCompressor zlib
 ShowInstDetails show
 SetFont "Segoe UI" 9
-!define MUI_ICON "..\assets\Branchport.ico"
-!define MUI_UNICON "..\assets\Branchport.ico"
+!define MUI_ICON "..\assets\RepoSync.ico"
+!define MUI_UNICON "..\assets\RepoSync.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "..\build\welcome.bmp"
 !define MUI_HEADERIMAGE
 !define MUI_HEADERIMAGE_RIGHT
@@ -68,7 +68,7 @@ Var Label
 Var Target
 Var Dialog
 
-!define MUI_WELCOMEPAGE_TITLE "Welcome to Branchport"
+!define MUI_WELCOMEPAGE_TITLE "Welcome to RepoSync"
 !define MUI_WELCOMEPAGE_TEXT "Version ${VERSION}   /   Windows x64$\r$\n$\r$\nBrowse GitHub projects, keep local copies in sync and back up your work across drives.$\r$\n$\r$\nChoose your folders and decide what runs in the background. You can change these settings later.$\r$\n$\r$\nMaintained by Subhan-Haider on GitHub."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_LICENSEPAGE_CHECKBOX
@@ -84,11 +84,11 @@ Page custom Types TypesLeave
 Page custom Options OptionsLeave
 Page custom Ready
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_TITLE "Branchport is installed"
-!define MUI_FINISHPAGE_TEXT "Version ${VERSION} is ready.$\r$\n$\r$\nOpen Branchport to connect GitHub and choose where to keep your projects."
+!define MUI_FINISHPAGE_TITLE "RepoSync is installed"
+!define MUI_FINISHPAGE_TEXT "Version ${VERSION} is ready.$\r$\n$\r$\nOpen RepoSync to connect GitHub and choose where to keep your projects."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchApp
-!define MUI_FINISHPAGE_RUN_TEXT "Launch Branchport"
+!define MUI_FINISHPAGE_RUN_TEXT "Launch RepoSync"
 !define MUI_FINISHPAGE_SHOWREADME
 !define MUI_FINISHPAGE_SHOWREADME_FUNCTION OpenDocs
 !define MUI_FINISHPAGE_SHOWREADME_TEXT "Open documentation"
@@ -135,7 +135,7 @@ Function .onInit
  ${EndIf}
  ${IfNot} ${AtLeastWin10}
  ${OrIfNot} ${RunningX64}
-   MessageBox MB_ICONSTOP "Branchport requires Windows 10 or 11 with x64 application support."
+   MessageBox MB_ICONSTOP "RepoSync requires Windows 10 or 11 with x64 application support."
    Abort
  ${EndIf}
  ${GetOptions} $0 "/shared=" $1
@@ -150,7 +150,7 @@ Function .onInit
    StrCpy $Machine 1
    StrCpy $Desk $1 1
    StrCpy $Menu $1 1 1
-   StrCpy $INSTDIR "$PROGRAMFILES64\Branchport"
+   StrCpy $INSTDIR "$PROGRAMFILES64\RepoSync"
    SetShellVarContext all
    SetSilent silent
    Return
@@ -164,12 +164,12 @@ Function .onInit
  ${AndIf} $1 != ""
    StrCpy $Machine 1
  ${EndIf}
- IfFileExists "$LOCALAPPDATA\Branchport\library.db" 0 +2
+ IfFileExists "$LOCALAPPDATA\RepoSync\library.db" 0 +2
  StrCpy $Keep 1
 FunctionEnd
 
 Function Types
- !insertmacro MUI_HEADER_TEXT "Installation type" "Choose who can open Branchport and verify Git."
+ !insertmacro MUI_HEADER_TEXT "Installation type" "Choose who can open RepoSync and verify Git."
  nsDialogs::Create 1018
  Pop $Dialog
  ${NSD_CreateRadioButton} 0 0 100% 13u "Recommended    /    Use the default folder"
@@ -195,7 +195,7 @@ Function Types
  ${Else}
    ${NSD_Check} $2
  ${EndIf}
- ${NSD_CreateLabel} 0 91u 100% 25u "Git and Git Credential Manager let Branchport clone repositories and synchronize commits."
+ ${NSD_CreateLabel} 0 91u 100% 25u "Git and Git Credential Manager let RepoSync clone repositories and synchronize commits."
  Pop $0
  ${NSD_AddStyle} $0 ${WS_GROUP}
  ${NSD_CreateLabel} 0 118u 100% 19u "Checking Git..."
@@ -229,12 +229,12 @@ Function TypesLeave
    Abort
  ${EndIf}
  ${If} $Machine == 1
-   StrCpy $Target "$PROGRAMFILES64\Branchport"
+   StrCpy $Target "$PROGRAMFILES64\RepoSync"
    StrCpy $Custom 0
  ${Else}
    ReadRegStr $Target HKCU "${KEY}" "InstallLocation"
    StrCmp $Target "" 0 +2
-   StrCpy $Target "$LOCALAPPDATA\Programs\Branchport"
+   StrCpy $Target "$LOCALAPPDATA\Programs\RepoSync"
  ${EndIf}
  ${If} $Prev != $Target
    StrCpy $INSTDIR $Target
@@ -274,7 +274,7 @@ Function Options
  Pop $Dialog
  !insertmacro Option $Opt1 0 "Create a desktop shortcut" $Desk
  !insertmacro Option $Opt2 16 "Create a Start menu shortcut" $Menu
- !insertmacro Option $Opt7 32 "Launch Branchport after installation" $Launch
+ !insertmacro Option $Opt7 32 "Launch RepoSync after installation" $Launch
  !insertmacro Option $Opt8 51 "Keep existing startup, sync, update and notification preferences" $Keep
  !insertmacro Option $Opt3 69 "Start in the background when I sign in" $Startup
  !insertmacro Option $Opt4 85 "Sync every 15 minutes and keep running in the tray" $Sync
@@ -336,7 +336,7 @@ Function Ready
    !insertmacro Selected $Updates "Auto updates"
    !insertmacro Selected $Notify "Notifications"
  ${EndIf}
- ${NSD_CreateLabel} 0 1u 100% 128u "Branchport ${VERSION}     /     ${MIB} MiB required$\r$\n$\r$\n$0$\r$\n$INSTDIR$\r$\n$\r$\nSelected options$\r$\n$1$\r$\n$\r$\n$Git"
+ ${NSD_CreateLabel} 0 1u 100% 128u "RepoSync ${VERSION}     /     ${MIB} MiB required$\r$\n$\r$\n$0$\r$\n$INSTDIR$\r$\n$\r$\nSelected options$\r$\n$1$\r$\n$\r$\n$Git"
  Pop $2
  nsDialogs::Show
 FunctionEnd
@@ -354,7 +354,7 @@ Function LaunchApp
    Return
  ${EndIf}
  SetOutPath "$INSTDIR"
- Exec '"$INSTDIR\Branchport.exe"'
+ Exec '"$INSTDIR\RepoSync.exe"'
 FunctionEnd
 Function OpenDocs
  ExecShell "open" "${REPO}#readme"
@@ -369,11 +369,11 @@ Function Preferences
  StrCpy $3 "false"
  StrCpy $4 "false"
  ${If} $Startup == 1
-   WriteRegStr HKCU "${RUNKEY}" "Branchport" '"$INSTDIR\Branchport.exe" --tray'
+   WriteRegStr HKCU "${RUNKEY}" "RepoSync" '"$INSTDIR\RepoSync.exe" --tray'
    StrCpy $0 "true"
    StrCpy $1 "true"
  ${Else}
-   DeleteRegValue HKCU "${RUNKEY}" "Branchport"
+   DeleteRegValue HKCU "${RUNKEY}" "RepoSync"
  ${EndIf}
  ${If} $Sync == 1
    StrCpy $1 "true"
@@ -386,13 +386,13 @@ Function Preferences
  ${If} $Notify == 1
    StrCpy $4 "true"
  ${EndIf}
- CreateDirectory "$LOCALAPPDATA\Branchport"
- FileOpen $5 "$LOCALAPPDATA\Branchport\setup-options.json" w
+ CreateDirectory "$LOCALAPPDATA\RepoSync"
+ FileOpen $5 "$LOCALAPPDATA\RepoSync\setup-options.json" w
  FileWrite $5 '{"startup":$0,"background":$1,"sync":$2,"updates":$3,"notify":$4}'
  FileClose $5
 FunctionEnd
 
-Section "Branchport"
+Section "RepoSync"
  ${If} $Machine == 1
  ${AndIf} $Child == 0
    DetailPrint "Waiting for administrator approval and shared installation..."
@@ -431,7 +431,7 @@ Section "Branchport"
    Goto done
  ${EndIf}
  SetOutPath "$PLUGINSDIR"
- DetailPrint "Installing Branchport and its libraries"
+ DetailPrint "Installing RepoSync and its libraries"
  nsExec::ExecToStack '"${BRIDGE}" commit "$INSTDIR" "$Stage"'
  Pop $0
  Pop $1
@@ -446,18 +446,18 @@ Section "Branchport"
  SetOutPath "$INSTDIR"
  DetailPrint "Creating shortcuts"
  ${If} $Desk == 1
-   CreateShortcut "$DESKTOP\Branchport.lnk" "$INSTDIR\Branchport.exe" "" "$INSTDIR\Branchport.exe" 0
+   CreateShortcut "$DESKTOP\RepoSync.lnk" "$INSTDIR\RepoSync.exe" "" "$INSTDIR\RepoSync.exe" 0
  ${EndIf}
  ${If} $Menu == 1
-   CreateShortcut "$SMPROGRAMS\Branchport.lnk" "$INSTDIR\Branchport.exe" "" "$INSTDIR\Branchport.exe" 0
+   CreateShortcut "$SMPROGRAMS\RepoSync.lnk" "$INSTDIR\RepoSync.exe" "" "$INSTDIR\RepoSync.exe" 0
  ${EndIf}
  ClearErrors
  DetailPrint "Registering the uninstaller"
- WriteRegStr SHCTX "${KEY}" "DisplayName" "Branchport"
+ WriteRegStr SHCTX "${KEY}" "DisplayName" "RepoSync"
  WriteRegStr SHCTX "${KEY}" "InstallLocation" "$INSTDIR"
  WriteRegStr SHCTX "${KEY}" "Publisher" "Subhan-Haider (project maintainer)"
  WriteRegStr SHCTX "${KEY}" "DisplayVersion" "${VERSION}"
- WriteRegStr SHCTX "${KEY}" "DisplayIcon" "$INSTDIR\Branchport.exe"
+ WriteRegStr SHCTX "${KEY}" "DisplayIcon" "$INSTDIR\RepoSync.exe"
  WriteRegStr SHCTX "${KEY}" "HelpLink" "${REPO}/issues"
  WriteRegStr SHCTX "${KEY}" "URLInfoAbout" "${REPO}"
  WriteRegStr SHCTX "${KEY}" "UninstallString" '"$INSTDIR\Setup.exe"'
@@ -473,7 +473,7 @@ Section "Branchport"
  Goto end
  fail:
  IfSilent +2
- MessageBox MB_ICONSTOP "Setup could not finish. Check that the location is writable, there is enough free space and Branchport has exited. $1"
+ MessageBox MB_ICONSTOP "Setup could not finish. Check that the location is writable, there is enough free space and RepoSync has exited. $1"
  SetErrorLevel 1
  Abort
  end:
@@ -483,7 +483,7 @@ Function un.onInit
  SetRegView 64
  ReadRegStr $0 HKLM "${KEY}" "InstallLocation"
  ${If} $0 == "$INSTDIR"
- ${AndIf} $0 == "$PROGRAMFILES64\Branchport"
+ ${AndIf} $0 == "$PROGRAMFILES64\RepoSync"
    UserInfo::GetAccountType
    Pop $1
    ${If} $1 != "Admin"
@@ -512,19 +512,19 @@ Section "Uninstall"
  ${EndIf}
  SetOutPath "$TEMP"
  ClearErrors
- Delete "$INSTDIR\Branchport.exe"
+ Delete "$INSTDIR\RepoSync.exe"
  IfErrors 0 +3
- MessageBox MB_ICONSTOP "Exit Branchport from the tray before removing it."
+ MessageBox MB_ICONSTOP "Exit RepoSync from the tray before removing it."
  Abort
  !include "..\build\remove-files.nsh"
  Delete "$INSTDIR\Setup.exe"
  Delete "$INSTDIR\installed.files"
  Delete "$INSTDIR\machine.install"
- Delete "$DESKTOP\Branchport.lnk"
- Delete "$SMPROGRAMS\Branchport.lnk"
- ReadRegStr $0 HKCU "${RUNKEY}" "Branchport"
- ${If} $0 == '"$INSTDIR\Branchport.exe" --tray'
-   DeleteRegValue HKCU "${RUNKEY}" "Branchport"
+ Delete "$DESKTOP\RepoSync.lnk"
+ Delete "$SMPROGRAMS\RepoSync.lnk"
+ ReadRegStr $0 HKCU "${RUNKEY}" "RepoSync"
+ ${If} $0 == '"$INSTDIR\RepoSync.exe" --tray'
+   DeleteRegValue HKCU "${RUNKEY}" "RepoSync"
  ${EndIf}
  DeleteRegKey SHCTX "${KEY}"
  RMDir "$INSTDIR"

@@ -48,7 +48,7 @@ def export(db,root):
     history=db.history(-1)
     for k in ('Sync','Backup'):
         table(k.lower()+'-history.csv',[['Time','Type','Repository','Status','Detail']]+[x for x in history if x[1]==k])
-    write('README.txt',lambda p:p.write_text('Branchport inventory. Size in KiB. One row per destination. Keep manifest private. Git bundles contain committed history only. Import CSV or XLSX to merge categories, tags and new paths for known IDs.'))
+    write('README.txt',lambda p:p.write_text('RepoSync inventory. Size in KiB. One row per destination. Keep manifest private. Git bundles contain committed history only. Import CSV or XLSX to merge categories, tags and new paths for known IDs.'))
 
 def read(path):
     if path.lower().endswith('.csv'):

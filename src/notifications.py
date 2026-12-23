@@ -5,7 +5,7 @@ from core import uid
 
 # Title, preference, severity and destination page.
 EVENTS={
-    'installed':('Branchport updated','version','info',9),
+    'installed':('RepoSync updated','version','info',9),
     'new':('New repository detected','new','info',1),
     'download':('Repository downloaded','download','success',4),
     'update':('Repository update available','update','info',3),
@@ -23,7 +23,7 @@ EVENTS={
     'online':('Internet connection restored','network','info',3),
     'resumed':('Pending downloads resumed','network','info',3),
     'reports':('CSV, Excel and JSON updated','reports','success',7),
-    'version':('Branchport update available','version','info',9),
+    'version':('RepoSync update available','version','info',9),
     'refresh_error':('GitHub refresh failed','failure','error',9),
     'report_error':('Inventory update failed','reports','error',7),
 }

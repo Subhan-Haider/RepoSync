@@ -162,7 +162,7 @@ class DesktopUI:
             dlg.exec()
             return
         if action=='release':
-            webbrowser.open('https://github.com/Subhan-Haider/Branchport/releases')
+            webbrowser.open('https://github.com/Subhan-Haider/RepoSync/releases')
             return
         if action=='folder' and d:
             open_folder(owned(d))

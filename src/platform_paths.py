@@ -3,10 +3,10 @@ from pathlib import Path
 
 def library_root():
     if os.name == 'nt':
-        return Path(os.environ['LOCALAPPDATA'])/'Branchport'
+        return Path(os.environ['LOCALAPPDATA'])/'RepoSync'
     if sys.platform == 'darwin':
-        return Path.home()/'Library/Application Support/Branchport'
-    return Path(os.environ.get('XDG_DATA_HOME') or Path.home()/'.local/share')/'branchport'
+        return Path.home()/'Library/Application Support/RepoSync'
+    return Path(os.environ.get('XDG_DATA_HOME') or Path.home()/'.local/share')/'RepoSync'
 
 def system_env():
     env = os.environ.copy()

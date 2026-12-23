@@ -1,4 +1,4 @@
-# Branchport verification and scope
+# RepoSync verification and scope
 
 ## Passed on this Windows machine
 

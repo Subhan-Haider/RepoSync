@@ -218,7 +218,7 @@ class Cells(QStyledItemDelegate):
             p.fillRect(box,QColor(('#253857' if dark else '#eaf0fd') if selected else ('#222939' if dark else '#f7f9fc')))
         p.setPen(QColor('#2b3348' if dark else '#edf0f3'))
         p.drawLine(box.bottomLeft(),box.bottomRight())
-        value=str(index.data() or '—')
+        value=str(index.data() or '-')
         heading=index.model().headerData(index.column(),Qt.Horizontal)
         x=box.left()+11
         y=box.center().y()
@@ -253,7 +253,7 @@ class Cells(QStyledItemDelegate):
             owner,name=value.split('/',1)
             line(name,y-8,ink,True)
             line(owner,y+9,muted,False,11)
-        elif heading=='Language' and value!='—':
+        elif heading=='Language' and value!='-':
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(COLORS.get(value,'#8290a5')))
             p.drawEllipse(x,y-4,9,9)

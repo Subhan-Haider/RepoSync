@@ -9,9 +9,9 @@ using System.Reflection;
 [assembly: AssemblyVersion("BUILD_NUMBER.0")]
 [assembly: AssemblyInformationalVersion("VERSION_TEXT")]
 partial class Setup {
- static string key=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Branchport";
+ static string key=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\RepoSync";
  static string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
- static string home=Path.Combine(local,"Programs","Branchport");
+ static string home=Path.Combine(local,"Programs","RepoSync");
  static string programs=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
  static bool Same(string a,string b){return String.Equals(a,b,StringComparison.OrdinalIgnoreCase);}
  static string Registered(bool machine){
@@ -24,7 +24,7 @@ partial class Setup {
    if(!System.Text.RegularExpressions.Regex.IsMatch(path,@"^[a-zA-Z]:\\")||path.Length>120||path.Length<5||
       path.Substring(2).Contains(":")||path.Split('\\').Any(x=>x.EndsWith(".")||x.EndsWith(" ")))throw new Exception("Choose a shorter absolute path on a fixed local drive.");
    string dir=Path.GetFullPath(path);
-   if(machine&&!Same(dir,Path.Combine(programs,"Branchport")))throw new Exception("Shared installations must use Program Files.");
+   if(machine&&!Same(dir,Path.Combine(programs,"RepoSync")))throw new Exception("Shared installations must use Program Files.");
    for(var p=new DirectoryInfo(dir);p!=null;p=p.Parent)
      if(p.Exists&&(p.Attributes&FileAttributes.ReparsePoint)!=0)throw new Exception("Choose a location without junctions or symbolic links.");
    string prior=Registered(machine);
@@ -33,7 +33,7 @@ partial class Setup {
       (!Same(prior,dir)||!File.Exists(Path.Combine(dir,"installed.files"))))throw new Exception("Choose an empty folder. Existing project files are protected.");
    var drive=new DriveInfo(Path.GetPathRoot(dir));
    if(drive.DriveType!=DriveType.Fixed||drive.AvailableFreeSpace<bytes)throw new Exception("Choose a fixed drive with enough free space.");
-   foreach(string name in new[]{"Branchport.exe","Setup.exe","installed.files","_internal"}){
+   foreach(string name in new[]{"RepoSync.exe","Setup.exe","installed.files","_internal"}){
      var f=Path.Combine(dir,name);
      if((File.Exists(f)||Directory.Exists(f))&&(File.GetAttributes(f)&FileAttributes.ReparsePoint)!=0)throw new Exception("Linked application files are not supported.");
      if(File.Exists(f)){
@@ -61,7 +61,7 @@ partial class Setup {
    var placed=new System.Collections.Generic.Stack<string>();
    Directory.CreateDirectory(old);
    try{
-     foreach(var name in new[]{"_internal","Branchport.exe","installed.files","Setup.exe"}){
+     foreach(var name in new[]{"_internal","RepoSync.exe","installed.files","Setup.exe"}){
        string f=Path.Combine(root,name);
        if(File.Exists(f)||Directory.Exists(f)){MovePart(root,old,name);saved.Push(name);}
        MovePart(stage,root,name);placed.Push(name);
@@ -75,7 +75,7 @@ partial class Setup {
    else {
      // Keep rollback files outside the installation directory, without deleting user data.
      try{
-       var archive=Path.Combine(Path.GetDirectoryName(root),"Branchport-rollback-"+Guid.NewGuid().ToString("N"));
+       var archive=Path.Combine(Path.GetDirectoryName(root),"RepoSync-rollback-"+Guid.NewGuid().ToString("N"));
        Directory.Move(old,archive);
      }catch(IOException){}catch(UnauthorizedAccessException){}
    }
@@ -108,14 +108,14 @@ partial class Setup {
      }
      if(a.Length==1&&a[0]=="busy"){
        foreach(string name in new[]{"desktop.lock","app.lock"}){
-         string f=Path.Combine(local,"Branchport",name);
+         string f=Path.Combine(local,"RepoSync",name);
          if(!File.Exists(f))continue;
          try{
            using(var reader=new StreamReader(File.Open(f,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))){
              int id;
              if(!int.TryParse(reader.ReadLine(),out id))continue;
              using(var proc=Process.GetProcessById(id)){
-               if(Same(proc.ProcessName,"Branchport")){
+               if(Same(proc.ProcessName,"RepoSync")){
                  Console.WriteLine(proc.MainModule.FileName);
                  return 1;
                }

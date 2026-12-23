@@ -13,7 +13,7 @@ partial class Setup {
    string self=args[5];
    string id=Guid.NewGuid().ToString("N");
    string stage=Path.Combine(root,".update-"+id), old=Path.Combine(root,".previous-"+id);
-   string target=Path.Combine(root,"Branchport.exe");
+   string target=Path.Combine(root,"RepoSync.exe");
    string flags=(portable?" --portable":"")+(args[4]=="tray"?" --tray":"");
    string log=Path.Combine(Path.GetDirectoryName(self),"install.log");
    string ready=Path.Combine(stage,"started");
@@ -23,14 +23,14 @@ partial class Setup {
      File.WriteAllText(Path.Combine(Path.GetDirectoryName(self),"handoff-"+args[1]),id);
      if(!parent.WaitForExit(180000)) throw new Exception("Application still active");
    } catch(Exception e) { File.WriteAllText(log,e.Message);return; }
-   string[] names=portable?new[]{"_internal","Branchport.exe"}:new[]{"_internal","Branchport.exe","installed.files","Setup.exe"};
+   string[] names=portable?new[]{"_internal","RepoSync.exe"}:new[]{"_internal","RepoSync.exe","installed.files","Setup.exe"};
    int saved=0,placed=0;
    try {
      var extract=Process.Start(self,"/S /extract /D="+stage);
      extract.WaitForExit();
      if(extract.ExitCode!=0)throw new Exception("Extraction failed");
 
-     var info=new ProcessStartInfo(Path.Combine(stage,"Branchport.exe"),"--smoke");
+     var info=new ProcessStartInfo(Path.Combine(stage,"RepoSync.exe"),"--smoke");
      info.WorkingDirectory=stage;
      var smoke=Process.Start(info);
      if(!smoke.WaitForExit(90000)||smoke.ExitCode!=0)throw new Exception("Staging check failed");

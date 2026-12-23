@@ -12,7 +12,7 @@ else:
 
     def read(login):
         try:
-            token = store().get_password('Branchport/GitHub', login.lower())
+            token = store().get_password('RepoSync/GitHub', login.lower())
             if token:
                 return token
         except Exception:
@@ -21,14 +21,14 @@ else:
 
     def save(login, token):
         try:
-            store().set_password('Branchport/GitHub', login.lower(), token)
+            store().set_password('RepoSync/GitHub', login.lower(), token)
         except Exception:
             raise RuntimeError('Unlock Keychain or Secret Service to save GitHub access.') from None
 
     def delete(login):
         try:
             backend = store()
-            if backend.get_password('Branchport/GitHub', login.lower()):
-                backend.delete_password('Branchport/GitHub', login.lower())
+            if backend.get_password('RepoSync/GitHub', login.lower()):
+                backend.delete_password('RepoSync/GitHub', login.lower())
         except Exception:
             raise RuntimeError('Unlock your system keyring before disconnecting.') from None

@@ -17,7 +17,7 @@ api.CredFree.argtypes=[c.c_void_p]
 api.CredFree.restype=None
 
 def key(login):
-    return 'Branchport/GitHub/'+login.lower()
+    return 'RepoSync/GitHub/'+login.lower()
 
 def save(login,token):
     buf=c.create_string_buffer(token.encode('ascii'))

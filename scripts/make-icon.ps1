@@ -1,7 +1,7 @@
 # Convert the existing square brand asset to a multi-resolution Windows icon.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-$source = [Drawing.Image]::FromFile((Resolve-Path "$PSScriptRoot\..\assets\Branchport-Logo.png").Path)
+$source = [Drawing.Image]::FromFile((Resolve-Path "$PSScriptRoot\..\assets\RepoSync-Logo.png").Path)
 $sizes = 16,20,24,32,40,48,64,96,128,256
 $frames = [Collections.Generic.List[byte[]]]::new()
 try {
@@ -22,7 +22,7 @@ try {
         }
     }
 } finally { $source.Dispose() }
-$writer = [IO.BinaryWriter]::new([IO.File]::Create("$PSScriptRoot\..\assets\Branchport.ico"))
+$writer = [IO.BinaryWriter]::new([IO.File]::Create("$PSScriptRoot\..\assets\RepoSync.ico"))
 try {
     $writer.Write([uint16]0)
     $writer.Write([uint16]1)

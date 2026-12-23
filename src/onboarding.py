@@ -32,7 +32,7 @@ def preferences(db, path):
 class Guide(QDialog):
     def __init__(self,w):
         super().__init__(w)
-        self.setWindowTitle('Welcome to Branchport')
+        self.setWindowTitle('Welcome to RepoSync')
         self.setMinimumWidth(540)
         layout=QVBoxLayout(self)
         layout.setContentsMargins(24,22,24,20)
@@ -58,7 +58,7 @@ class Guide(QDialog):
                 box.addWidget(b)
             box.addStretch()
             return box
-        page('Welcome to Branchport','Keep GitHub projects on your computer and external drives. Every step is optional. Changes take effect when you save them. Reopen this guide from Settings.',[])
+        page('Welcome to RepoSync','Keep GitHub projects on your computer and external drives. Every step is optional. Changes take effect when you save them. Reopen this guide from Settings.',[])
         page('Connect GitHub','Approve access in your browser. You can also explore public projects without signing in.',[('Connect GitHub',w.connect_account)])
         def folder():
             path=w.pick()

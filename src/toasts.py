@@ -8,7 +8,7 @@ if os.name=='nt':
     from winrt.windows.data.xml.dom import XmlDocument
 from notifications import grouped,quiet
 
-APP='Branchport.Desktop'
+APP='RepoSync.Desktop'
 
 def actions(note):
     if note.get('summary'):
@@ -91,7 +91,7 @@ class Desktop(QObject):
             return
         if not self.notifier:
             with winreg.CreateKey(winreg.HKEY_CURRENT_USER,'Software\\Classes\\AppUserModelId\\'+APP) as key:
-                winreg.SetValueEx(key,'DisplayName',0,winreg.REG_SZ,'Branchport')
+                winreg.SetValueEx(key,'DisplayName',0,winreg.REG_SZ,'RepoSync')
                 winreg.SetValueEx(key,'ShowInSettings',0,winreg.REG_DWORD,1)
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP)
             self.notifier=ToastNotificationManager.create_toast_notifier(APP)

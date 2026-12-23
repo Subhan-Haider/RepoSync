@@ -115,7 +115,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.worker.progress.connect(self.progress)
         self.worker.message.connect(self.show_text)
         self.worker.finished.connect(QApplication.quit)
-        self.setWindowTitle('Branchport   /   Repository manager')
+        self.setWindowTitle('RepoSync   /   Repository manager')
         self.resize(1330,830)
         self.setMinimumSize(760,500)
         self.resize(self.size().boundedTo(self.screen().availableGeometry().size()-QSize(20,50)))
@@ -174,7 +174,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         rail.setSpacing(6)
         mark=QLabel()
         mark.setPixmap(pix.scaled(34,34,Qt.KeepAspectRatio,Qt.SmoothTransformation))
-        row(rail,mark,label('Branchport','brand'),None)
+        row(rail,mark,label('RepoSync','brand'),None)
         rail.addSpacing(10)
         quick=button('Quick search',self.palette_search)
         quick.setObjectName('railSearch')
@@ -317,7 +317,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         row(v,self.search,self.group,self.visibility,refresh)
         self.access_note=label('','muted')
         self.access_note.setWordWrap(True)
-        self.access_link=button('Manage access',lambda:webbrowser.open('https://github.com/apps/branchport-desktop/installations/new'))
+        self.access_link=button('Manage access',lambda:webbrowser.open('https://github.com/apps/RepoSync-desktop/installations/new'))
         access_row=row(v,self.access_note,self.access_link)
         access_row.setStretch(0,1)
         self.select_visible=QPushButton('Select all')
@@ -389,7 +389,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.usb=ui.Toggle('Sync on arrival')
         self.usb.setChecked(self.cfg.get('usb',True))
         row(arrival,label('Drive detection','section'),None,self.usb,button('Save',self.save,True))
-        arrival.addWidget(label('With scheduled sync enabled, Branchport recognizes a returning drive even when its letter changes.','muted'))
+        arrival.addWidget(label('With scheduled sync enabled, RepoSync recognizes a returning drive even when its letter changes.','muted'))
         self.drive_summary=label('','muted')
         row(v,label('Storage volumes','section'),None,self.drive_summary)
         self.disks=self.grid(v,'Mount|State|Copies|Free GiB|Capacity GiB|Volume ID')
@@ -435,7 +435,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         v.addLayout(transfers)
         for title,desc,action,fn,symbol in [
             ('Import inventory','Merge categories, tags and unused destination paths for known repositories.','Import CSV or Excel',self.import_data,4),
-            ('Recover configuration','Restore missing repository and backup records from a trusted Branchport manifest.','Choose manifest',self.recover,6)]:
+            ('Recover configuration','Restore missing repository and backup records from a trusted RepoSync manifest.','Choose manifest',self.recover,6)]:
             panel=ui.card(transfers,title,symbol)
             note=label(desc,'muted')
             note.setWordWrap(True)
@@ -509,7 +509,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.tray_update()
         if os.name=='nt':
             row(panel,button('Getting started',lambda:onboarding.Guide(self).exec()))
-        row(v,label('Branchport   ·   '+github.VERSION,'muted'),None,button('Software Updates',self.updates.show) if os.name=='nt' else button('GitHub Releases',lambda:webbrowser.open('https://github.com/Subhan-Haider/Branchport/releases')),button('Quit Branchport',self.quit))
+        row(v,label('RepoSync   ·   '+github.VERSION,'muted'),None,button('Software Updates',self.updates.show) if os.name=='nt' else button('GitHub Releases',lambda:webbrowser.open('https://github.com/Subhan-Haider/RepoSync/releases')),button('Quit RepoSync',self.quit))
         v.addStretch()
 
     def configure_background(self):
@@ -587,7 +587,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
             paint.drawEllipse(QPoint(51,51),11,11)
             paint.end()
             self.tray.setIcon(QIcon(pix))
-            self.tray.setToolTip('Branchport · '+state)
+            self.tray.setToolTip('RepoSync · '+state)
         request=getattr(self,'reveal_file',None)
         if request and request.is_file():
             request.unlink(missing_ok=True)
@@ -682,7 +682,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
             if a.get('error'):
                 issues.append('@'+a['id']+' · Refresh failed. '+a['error'])
             elif a.get('installations')==0:
-                issues.append(f"@{a['id']} · {a['count']} repositories available. Install Branchport on GitHub for private repository access, then refresh.")
+                issues.append(f"@{a['id']} · {a['count']} repositories available. Install RepoSync on GitHub for private repository access, then refresh.")
             elif a.get('count')==0:
                 issues.append('@'+a['id']+' · No repositories returned. Check the repository selection on GitHub.')
         self.access_note.setText('\n'.join(issues))
@@ -718,13 +718,13 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.versions.fill([(b['id'],rs[b['repo']]['name'],b['date'],round(b['size']/1048576,3),state(b),display(b)) for b in bs])
         disks=[]
         for key in drives.keys()|{d['volume'] for d in ds+bases}:
-            capacity='—'
+            capacity='-'
             try:
                 usage=shutil.disk_usage(drives[key])
                 free=str(round(usage.free/2**30,1))
                 capacity=str(round(usage.total/2**30,1))
-            except (OSError,KeyError):free='—'
-            disks.append((key,drives.get(key,'—'),'Online' if key in drives else 'Offline',sum(d['volume']==key for d in ds),free,capacity,key))
+            except (OSError,KeyError):free='-'
+            disks.append((key,drives.get(key,'-'),'Online' if key in drives else 'Offline',sum(d['volume']==key for d in ds),free,capacity,key))
         self.disks.fill(disks)
         events=[(i,*x) for i,x in enumerate(db.history())]
         self.events.fill(events)
@@ -810,7 +810,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         dialog.resize(740,440)
         dialog.show()
     def ask(self,text):
-        return QMessageBox.question(self,'Branchport',text,QMessageBox.Yes|QMessageBox.No,QMessageBox.No)==QMessageBox.Yes
+        return QMessageBox.question(self,'RepoSync',text,QMessageBox.Yes|QMessageBox.No,QMessageBox.No)==QMessageBox.Yes
     def selected(self,g,many=False):
         ids=g.ids()
         if not ids or not many and len(ids)!=1:raise ValueError('Select rows first' if many else 'Select exactly one row')
@@ -830,7 +830,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
     def disconnect(self,account_id=None):
         self.idle()
         a=account_id or self.selected(self.accounts)
-        if self.ask('Log out of @'+a+' in Branchport? This removes its Branchport credential on this computer. Your repositories and GitHub browser session stay intact.'):
+        if self.ask('Log out of @'+a+' in RepoSync? This removes its RepoSync credential on this computer. Your repositories and GitHub browser session stay intact.'):
             if self.db.get('account',a).get('device'):
                 vault.delete(a)
             self.db.remove('account',a)
@@ -966,7 +966,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         if p and self.ask('Merge tags and new paths from this trusted inventory?'):self.worker.add('Import',p)
     def recover(self):
         self.idle()
-        p,_=QFileDialog.getOpenFileName(self,'Recover trusted Branchport manifest','','Manifest (*.json)')
+        p,_=QFileDialog.getOpenFileName(self,'Recover trusted RepoSync manifest','','Manifest (*.json)')
         if not p or not self.ask('Recover missing entries from your own trusted manifest? Reconnect GitHub afterwards.'):return
         data=json.loads(Path(p).read_text(encoding='utf8'))
         for k in ['repo','dest','base','backup']:
@@ -1024,7 +1024,7 @@ if __name__=='__main__':
         import certifi
         os.environ.setdefault('SSL_CERT_FILE',certifi.where())
     app=QApplication(sys.argv)
-    app.setApplicationName('Branchport')
+    app.setApplicationName('RepoSync')
     app.setStyle('Fusion')
     QFontDatabase.addApplicationFont(str(Path(__file__).parent/'fonts'/'Inter.ttf'))
     app.setFont(QFont('Inter',10))
@@ -1048,14 +1048,14 @@ if __name__=='__main__':
     lock.setStaleLockTime(0)
     if not lock.tryLock(100):
         if '--tray' not in sys.argv:
-            QMessageBox.information(None,'Branchport','This library is open in another version. Exit it from the tray first.')
+            QMessageBox.information(None,'RepoSync','This library is open in another version. Exit it from the tray first.')
         sys.exit()
     def error(t,e,tb):
         if smoke:
             import traceback
             (root/'error.txt').write_text(''.join(traceback.format_exception(t,e,tb))+'\n'+str(e))
             os._exit(2)
-        QMessageBox.warning(None,'Branchport',str(e))
+        QMessageBox.warning(None,'RepoSync',str(e))
     sys.excepthook=error
     guide=False
     if not smoke and os.name=='nt' and getattr(sys,'frozen',False) and '--portable' not in sys.argv:
@@ -1081,7 +1081,7 @@ if __name__=='__main__':
                     (stage/'started').touch()
                     w.updates.log('Installed',github.VERSION)
                     if w.updates.cfg.get('installed',True):
-                        w.inbox.post('installed','Branchport '+github.VERSION)
+                        w.inbox.post('installed','RepoSync '+github.VERSION)
         if '--rollback' in sys.argv:
             w.updates.cfg['auto']=False
             db.save('updates',w.updates.cfg)

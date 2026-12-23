@@ -40,7 +40,7 @@ class Preferences(QDialog):
             ('Events',[('new','New repositories'),('download','Downloads'),('update','Available updates'),
                        ('sync','Successful syncs'),('failure','Sync failures and conflicts'),('usb','Drive changes'),
                        ('backup','Completed backups'),('backup_error','Backup failures'),('storage','Storage warnings'),
-                       ('version','Branchport releases'),('reports','Inventory exports'),('network','Network and retries'),
+                       ('version','RepoSync releases'),('reports','Inventory exports'),('network','Network and retries'),
                        ('account','Account access')])]:
             panel=card(layout,title)
             grid=QGridLayout()

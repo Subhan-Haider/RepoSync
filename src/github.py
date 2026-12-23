@@ -21,7 +21,7 @@ def refresh(db,account):
         token=dict(s.split('=',1) for s in cred.splitlines() if '=' in s)['password']
     def api(path):
         req=urllib.request.Request('https://api.github.com/'+path,headers={
-            'Authorization':'Bearer '+token,'User-Agent':'Branchport','Accept':'application/vnd.github+json'})
+            'Authorization':'Bearer '+token,'User-Agent':'RepoSync','Accept':'application/vnd.github+json'})
         try:
             with urllib.request.build_opener(NoRedirect).open(req,timeout=35) as response:
                 return json.load(response)

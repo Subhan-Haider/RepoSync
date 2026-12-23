@@ -42,6 +42,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}
-          path: dist/Branchport-*
+          path: dist/RepoSync-*
           if-no-files-found: error
           retention-days: 5
