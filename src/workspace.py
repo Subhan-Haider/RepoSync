@@ -290,3 +290,47 @@ def configure(table,headers):
     table.setColumnWidth(len(headers.split('|'))-1,90)
     symbol={'Time':8,'Mount':5,'Backup root':4,'GitHub account':9}.get(first,2 if 'Stars' in headers else 6 if 'Bundle' in headers else 4)
     table.empty_icon=icon(PATHS[symbol],'#8491a4')
+
+
+class Navigation(QStyledItemDelegate):
+    sections={0:'WORKSPACE',3:'SYNC & STORAGE',7:'MANAGEMENT'}
+
+    def sizeHint(self,option,index):
+        return QSize(174,36+(32 if index.row() in self.sections else 0))
+
+    def paint(self,p,o,index):
+        p.save()
+        p.setRenderHint(QPainter.Antialiasing)
+        rect=o.rect.adjusted(0,1,-1,-1)
+        dark=o.palette.window().color().lightness()<130
+        muted=QColor('#ADB9CB' if dark else '#627084')
+        selected=bool(o.state & QStyle.State_Selected)
+        font=o.font
+        if index.row() in self.sections:
+            font.setPixelSize(10)
+            font.setWeight(font.Weight.DemiBold)
+            font.setLetterSpacing(font.SpacingType.AbsoluteSpacing,1)
+            p.setFont(font)
+            p.setPen(muted)
+            p.drawText(rect.adjusted(11,3,0,-34),Qt.AlignVCenter,self.sections[index.row()])
+            rect.adjust(0,32,0,0)
+        active=QColor('#ACCAFF' if dark else '#2858B3')
+        p.setPen(Qt.NoPen)
+        if selected or o.state & QStyle.State_MouseOver:
+            p.setBrush(QColor(('#263B5D' if dark else '#E5EDFD') if selected else ('#272D36' if dark else '#EDF0F5')))
+            p.drawRoundedRect(rect,6,6)
+        if selected:
+            p.setBrush(QColor('#699AFF' if dark else '#4778DB'))
+            p.drawRoundedRect(rect.left()+2,rect.center().y()-8,3,17,1.5,1.5)
+        if o.state & QStyle.State_HasFocus and self.parent().hasFocus():
+            p.setBrush(Qt.NoBrush)
+            p.setPen(active)
+            p.drawRoundedRect(rect.adjusted(1,1,-1,-1),5,5)
+        index.data(Qt.DecorationRole).paint(p,QRect(rect.left()+12,rect.center().y()-8,17,17))
+        font.setPixelSize(13)
+        font.setLetterSpacing(font.SpacingType.AbsoluteSpacing,0)
+        font.setWeight(font.Weight.DemiBold if selected else font.Weight.Medium)
+        p.setFont(font)
+        p.setPen(active if selected else o.palette.text().color())
+        p.drawText(rect.adjusted(39,0,-2,0),Qt.AlignVCenter,index.data())
+        p.restore()

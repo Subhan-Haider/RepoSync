@@ -1,5 +1,9 @@
 # Branchport release notes
 
+## 1.7.8 — Sidebar navigation
+
+- Group workspace pages, highlight the selected page and show the quick search shortcut. Keep profile and logout controls together.
+
 ## 1.7.7 — Dashboard summaries
 
 - Open repositories, destinations, drives and backups directly from the four redesigned dashboard metrics.

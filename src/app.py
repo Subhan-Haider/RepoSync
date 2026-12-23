@@ -177,19 +177,27 @@ class Window(QMainWindow,Explorer,DesktopUI):
         quick.setAccessibleName('Quick search, Control K')
         quick.setIcon(library.icon(library.SEARCH))
         rail.addWidget(quick)
-        rail.addSpacing(12)
-        rail.addWidget(label('WORKSPACE','railCaption'))
+        shortcut=label('Ctrl+K','railKey')
+        shortcut.setAttribute(Qt.WA_TransparentForMouseEvents)
+        shortcut_layout=QHBoxLayout(quick)
+        shortcut_layout.setContentsMargins(0,0,8,0)
+        shortcut_layout.addStretch()
+        shortcut_layout.addWidget(shortcut,0,Qt.AlignVCenter)
         self.nav=QListWidget()
         self.nav.setObjectName('railNav')
         names=['Dashboard','Repositories','Synchronization','Destinations','USB & drives','Backup & recovery','Reports & exports','Activity history','Settings']
         names.insert(2,'Explore GitHub')
         self.nav.addItems(names)
+        self.nav.setItemDelegate(ui.Navigation(self.nav))
+        self.nav.setMouseTracking(True)
+        self.nav.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.nav.setAccessibleName('Workspace pages')
         self.nav.setIconSize(QSize(17,17))
         self.nav.setFrameShape(QFrame.NoFrame)
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.nav.setMinimumHeight(210)
         rail.addWidget(self.nav,1)
-        rail.addWidget(label('TOOLS','railCaption'))
+
         publishing=button('Publishing center',self.publish_center)
         publishing.setIcon(library.icon('M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5'))
         publishing.setToolTip('Review and publish branch commits  ·  Ctrl+Shift+P')
@@ -202,12 +210,19 @@ class Window(QMainWindow,Explorer,DesktopUI):
         rail.addWidget(divider)
         self.account=ProfileButton(self)
         self.account.clicked.connect(lambda: webbrowser.open('https://github.com/'+self.account.account_id))
-        rail.addWidget(self.account)
+
         self.sign_in=button('Connect GitHub',self.connect_account,True)
         self.sign_out=button('Log out',lambda:self.disconnect(self.account.account_id))
-        self.sign_out.setObjectName('railTool')
+        self.sign_out.setText('')
+        self.sign_out.setObjectName('railExit')
+        self.sign_out.setAccessibleName('Log out')
+        self.sign_out.setToolTip('Log out of GitHub')
+        self.sign_out.setFixedSize(30,30)
+        footer=row(rail,self.account,self.sign_out)
+        footer.setStretch(0,1)
+        footer.setSpacing(2)
         rail.addWidget(self.sign_in)
-        rail.addWidget(self.sign_out)
+
 
         body=QVBoxLayout()
         body.setContentsMargins(20,17,20,12)
@@ -246,7 +261,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.setup_desktop(header)
         self.theme_mode.currentIndexChanged.connect(self.change_theme)
         QApplication.styleHints().colorSchemeChanged.connect(self.system_theme_changed)
-        self.theme_icons=[(collapse,'M3 4h18v16H3z M9 4v16'),(quick,library.SEARCH),
+        self.theme_icons=[(self.sign_out,'M10 4H4v16h6 M9 12h12m-5-5 5 5-5 5'),(collapse,'M3 4h18v16H3z M9 4v16'),(quick,library.SEARCH),
                           (publishing,'M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5')]
         self.sync_all.setIcon(library.icon(library.REFRESH,'white'))
         self.nav.currentRowChanged.connect(self.page_actions)
@@ -487,7 +502,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         prefs.setStretch(0,1)
         prefs.setStretch(1,1)
         self.tray_update()
-        row(v,label('Branchport   ·   1.7.7','muted'),None,button('Quit Branchport',self.quit))
+        row(v,label('Branchport   ·   1.7.8','muted'),None,button('Quit Branchport',self.quit))
         v.addStretch()
 
     def configure_background(self):

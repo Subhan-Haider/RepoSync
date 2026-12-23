@@ -83,9 +83,9 @@ def apply(window,light):
         QLabel#railCaption {{color:{muted};font-size:8pt;font-weight:600;padding:4px 8px}}
         QFrame#railDivider {{background:{line};border:none}}
         QListWidget#railNav {{background:transparent;outline:0}}
-        QListWidget#railNav::item {{padding:9px 10px;margin:1px 0;border:1px solid transparent;border-radius:6px}}
-        QListWidget#railNav::item:hover:!selected {{background:{alt}}}
-        QListWidget#railNav::item:selected {{background:{selected};color:{emphasis};border:1px solid {line};font-weight:600}}
+        QLabel#railKey {{color:{muted};background:{rail};border:1px solid {line};border-radius:4px;font-size:8pt;padding:2px 4px}}
+        QPushButton#railExit {{background:transparent;border:1px solid transparent;padding:2px}}
+        QPushButton#railExit:hover,QPushButton#railExit:focus {{background:{selected};border-color:{line}}}
         QPushButton#railSearch {{text-align:left;background:{card};padding:8px 10px}}
         QPushButton#railTool {{text-align:left;background:transparent;border:1px solid transparent;padding:7px 10px}}
         QPushButton#railTool:hover {{background:{selected};border-color:{line}}}
