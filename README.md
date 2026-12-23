@@ -1,8 +1,35 @@
 # Branchport 1.9.0
 
-Branchport is a Windows desktop app for exploring GitHub, keeping local copies in sync and backing up Git repositories across folders and removable drives.
+Branchport is a desktop app for Windows, Linux and macOS for exploring GitHub, keeping local copies in sync and backing up Git repositories across folders and removable drives.
 
-[Download the latest Windows installer](https://github.com/Subhan-Haider/Branchport/releases/latest) · [Release notes](CHANGELOG.md) · [Software updates](#software-updates)
+[Download for Windows, Linux or macOS](https://github.com/Subhan-Haider/Branchport/releases/latest) · [Release notes](CHANGELOG.md) · [Software updates](#software-updates)
+
+## Choose your platform
+
+Download the package for your machine from [GitHub Releases](https://github.com/Subhan-Haider/Branchport/releases/latest). Access to this private repository is required. Install Git separately.
+
+| Platform | Package | Getting started |
+| --- | --- | --- |
+| Windows x64 | `Branchport-Setup.exe` | Run Setup. See [Windows installation](#windows-installation). |
+| Linux x86-64 preview | `Branchport-Linux-x86_64.tar.gz` | Extract the whole archive to a new folder, then run `./Branchport/Branchport`. Built on Ubuntu 24.04. |
+| macOS Apple silicon preview | `Branchport-macOS-arm64.zip` | Unzip and move Branchport.app to Applications. Built on macOS 15. No Intel build. |
+
+Linux needs a graphical desktop, Qt runtime libraries such as libxcb-cursor0, xdg-utils and an unlocked Secret Service provider such as GNOME Keyring for private sign-in. macOS uses Keychain. The macOS app has no Apple Developer ID or notarization. If macOS prevents launch, use the source instructions below. Detached signatures are independent of Apple and Microsoft trust checks.
+
+On Linux and macOS use **Settings → GitHub Releases** for manual upgrades. Quit before replacing the bundle. The library stays in `$XDG_DATA_HOME/branchport` (normally `~/.local/share/branchport`) or `~/Library/Application Support/Branchport`. Keep external drives at their original mount point. Confirm the mounted destination before enabling sync. Tray support and notifications depend on the desktop environment. Automatic app installation, login startup controls, crash restart, power and metered-network policies, CPU caps and interactive Windows toasts are Windows features.
+
+### Linux and macOS source build
+
+From a checkout in a terminal with Python 3.14 and Git installed, run
+
+~~~sh
+python3.14 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python src/app.py
+~~~
+
+After quitting, use `python tests/integration.py` and `bash scripts/build-native.sh` on the target OS. The build script packages the app, extracts it and checks that the app renders its pages and exports reports. See [.github/workflows/native.yml](.github/workflows/native.yml) for the tested Linux package list.
 
 ## Screenshots
 
@@ -80,7 +107,7 @@ Windows x64 desktop repository manager for public projects and authorized accoun
 
 The default light theme uses bundled [Inter](src/fonts/OFL.txt). Select Dark theme and save in Settings to switch.
 
-## Installation
+## Windows installation
 
 1. Run **dist\Branchport-Setup.exe**. This is an unsigned local build. The per-user installer targets %LOCALAPPDATA%\Programs\Branchport and registers Desktop and Start Menu shortcuts. It requires .NET Framework 4.8 and Git for Windows x64 with Git Credential Manager in a standard installation folder. If Git is missing, Setup offers to run winget with consent. Python and Qt are packaged. Git is a separate prerequisite.
 2. Follow Account setup above or browse public projects anonymously. Use **Repositories → Refresh GitHub** after authorizing additional repositories.
@@ -127,7 +154,7 @@ Optional network check: run `python tests/public_live.py` to search for and clon
 
 Each build stages the desktop app in a fresh versioned directory under dist and replaces the installer at dist\Branchport-Setup.exe. Source modules are under src. app.py contains Qt views and actions, worker.py the queue and schedules, github.py the account catalog, sync.py Git safeguards, core.py storage and Windows helpers, backup.py bundle operations and reports.py import/export. scripts\Setup.cs contains the installer. The build uses PyInstaller in directory mode and embeds the compressed distribution into Setup.
 
-## Publishing a Windows release
+## Publishing a desktop release
 
 Download the installer and SHA256SUMS.txt from [GitHub Releases](https://github.com/Subhan-Haider/Branchport/releases). Compare the checksum with the output of `Get-FileHash .\Branchport-Setup.exe -Algorithm SHA256` before installing.
 
@@ -140,10 +167,12 @@ git tag $tag
 git push origin $tag
 ~~~
 
-3. Check Windows release in Actions. It tests, builds, extracts and smoke-tests the installer before signing. It uploads Setup, SHA256SUMS.txt, update.json and both detached .sig files to a draft before publication. A prerelease suffix selects the beta channel. Rerun a failed job for the same reviewed tag if unpublished. Use a fresh version for corrections. Keep release tags, workflow changes and repository write access restricted to trusted maintainers.
+3. Check Desktop release in Actions. It tests and packages all three platforms before signing. It uploads Setup, both native archives, SHA256SUMS.txt, update.json and the detached .sig files to a draft before publication. A prerelease suffix selects the beta channel. Rerun a failed job for the same reviewed tag if unpublished. Use a fresh version for corrections. Keep release tags, workflow changes and repository write access restricted to trusted maintainers.
 4. BRANCHPORT_SIGNING_KEY is an Actions secret containing a base64 Ed25519 seed. Only its public key ships. Losing or replacing this secret requires a trusted transition release signed with the old key or a new manual installation. No Authenticode certificate is included. Windows may show Unknown publisher. The checksum alone does not authenticate a manual download.
 
 ## Software Updates
+
+The automated installer below is for Windows.
 
 Builds before 1.8 require a one-time manual upgrade. Exit from the tray first. Keep portable installs in their existing folder with Data intact and use --portable. Under Settings → Software Updates, checks and full downloads default on, installation defaults to manual. Select automatic installation for tray idle or exit. Exit installation restarts the app. Remind Me Later defers automatic installation for a day. Stable excludes prereleases. Beta also accepts newer stable releases. Checks require a connected GitHub account with Contents read access to the private Branchport repository. Renew expired access in Settings.
 

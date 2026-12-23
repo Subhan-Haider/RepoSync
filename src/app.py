@@ -654,8 +654,8 @@ class Window(QMainWindow,Explorer,DesktopUI):
         dark=mode=='dark'
         if mode=='system':
             dark=QApplication.styleHints().colorScheme()==Qt.ColorScheme.Dark
+        if mode=='system' and os.name=='nt':
             try:
-                if os.name!="nt":raise OSError
                 with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as key:
                     dark=winreg.QueryValueEx(key,'AppsUseLightTheme')[0]==0
             except OSError:
@@ -828,7 +828,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
     def disconnect(self,account_id=None):
         self.idle()
         a=account_id or self.selected(self.accounts)
-        if self.ask('Log out of @'+a+' in Branchport? This removes its Branchport credential on this PC. Your repositories and GitHub browser session stay intact.'):
+        if self.ask('Log out of @'+a+' in Branchport? This removes its Branchport credential on this computer. Your repositories and GitHub browser session stay intact.'):
             if self.db.get('account',a).get('device'):
                 vault.delete(a)
             self.db.remove('account',a)
@@ -1081,6 +1081,11 @@ if __name__=='__main__':
             w.updates.status='Update failed. Previous version restored. Automatic installation paused.'
             w.updates.log('Rollback',w.updates.status)
     if smoke:
+        if os.name!='nt':
+            import vault
+            vault.store()  # Load the bundled backend without reading any credential.
+            run('version')
+            BackgroundSettings(w).values()
         for i in range(10):
             w.nav.setCurrentRow(i)
             w.grab().save(str(root/f'page{i}.png'))

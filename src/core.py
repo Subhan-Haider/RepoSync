@@ -104,9 +104,9 @@ def run(*args,cwd=None,stdin=None,timeout=1800,anonymous=False,github_token=None
         env.pop('GCM_CREDENTIAL_STORE',None)
     if anonymous:
         env.update(GIT_CONFIG_GLOBAL=os.devnull,GIT_CONFIG_NOSYSTEM='1')
-        options=['-c','http.followRedirects=false','-c','http.sslBackend=schannel',
-                 '-c','protocol.allow=never','-c','protocol.https.allow=always']
-    if anonymous and os.name!='nt':del options[2:4]
+        options=['-c','http.followRedirects=false','-c','protocol.allow=never','-c','protocol.https.allow=always']
+        if os.name=='nt':
+            options.extend(['-c','http.sslBackend=schannel'])
     network=any(arg in ('clone','fetch','push') for arg in args)
     with throttle(env,network) as proxy:
         with subprocess.Popen([exe,'-c','core.hooksPath='+os.devnull,'-c','credential.helper=',

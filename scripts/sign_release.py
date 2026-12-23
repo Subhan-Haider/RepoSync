@@ -20,6 +20,12 @@ manifest=dict(product='Subhan-Haider/Branchport',version=version,platform='win-x
               date=datetime.date.today().isoformat(),file=installer.name)
 metadata=root/'update.json'
 metadata.write_text(json.dumps(manifest,ensure_ascii=False),encoding='utf8')
-for path in [metadata,installer]:
+packages=[installer,root/'Branchport-Linux-x86_64.tar.gz',root/'Branchport-macOS-arm64.zip']
+del data
+checksums=[]
+for path in [metadata,*packages]:
     (root/(path.name+'.sig')).write_bytes(key.sign(path.read_bytes()).signature)
     key.verify_key.verify(path.read_bytes(),(root/(path.name+'.sig')).read_bytes())
+    if path in packages:
+        checksums.append(hashlib.sha256(path.read_bytes()).hexdigest()+'  '+path.name)
+(root/'SHA256SUMS.txt').write_text('\n'.join(checksums)+'\n',encoding='ascii')

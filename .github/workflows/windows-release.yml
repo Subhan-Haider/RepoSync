@@ -1,4 +1,4 @@
-name: Windows release
+name: Desktop release
 on:
   push:
     tags: ['v*']
@@ -17,7 +17,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  native:
+    uses: ./.github/workflows/native.yml
+    with:
+      ref: refs/tags/${{ inputs.tag || github.ref_name }}
+    permissions:
+      contents: read
   installer:
+    permissions:
+      contents: read
     runs-on: windows-2025
     timeout-minutes: 30
     env:
@@ -61,6 +69,31 @@ jobs:
         run: |
           ./scripts/build.ps1
           ./scripts/verify-release.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: dist/Branchport-Setup.exe
+          if-no-files-found: error
+          retention-days: 5
+  publish:
+    needs: [native, installer]
+    runs-on: windows-2025
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install PyNaCl==1.6.2 semver==3.0.4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: dist
       - name: Sign and verify updater artifacts
         env:
           BRANCHPORT_SIGNING_KEY: ${{ secrets.BRANCHPORT_SIGNING_KEY }}
@@ -71,6 +104,7 @@ jobs:
         run: |
           $tag = $env:RELEASE_TAG
           $files = @('dist/Branchport-Setup.exe','dist/SHA256SUMS.txt','dist/update.json','dist/update.json.sig','dist/Branchport-Setup.exe.sig')
+          foreach ($file in 'Branchport-Linux-x86_64.tar.gz','Branchport-macOS-arm64.zip') { $files += @("dist/$file","dist/$file.sig") }
           $draft = gh release view $tag --json isDraft --jq .isDraft
           if ($LASTEXITCODE -ne 0) {
             $flags = @('--draft','--verify-tag')
