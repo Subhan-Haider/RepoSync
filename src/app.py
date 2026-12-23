@@ -135,7 +135,7 @@ class Window(QMainWindow,Explorer):
         self.sign_out=button('Log out',lambda:self.disconnect(self.account.account_id))
         rail.addWidget(self.sign_in)
         rail.addWidget(self.sign_out)
-        rail.addWidget(label('   Branchport   ·   1.2.2','muted'))
+        rail.addWidget(label('   Branchport   ·   1.2.3','muted'))
         body=QVBoxLayout()
         body.setContentsMargins(24,25,30,18)
         body.setSpacing(16)
@@ -206,6 +206,11 @@ class Window(QMainWindow,Explorer):
         self.visibility.addItems(['All','public','private','internal','Multiple copies','Unavailable'])
         self.visibility.currentIndexChanged.connect(self.filter)
         row(v,self.group,self.search,self.visibility,button('Refresh GitHub',self.refresh))
+        self.access_note=label('','muted')
+        self.access_note.setWordWrap(True)
+        self.access_link=button('Manage access',lambda:webbrowser.open('https://github.com/apps/branchport-desktop/installations/new'))
+        access_row=row(v,self.access_note,self.access_link)
+        access_row.setStretch(0,1)
         row(v,button('Import Repository',self.import_url),button('Favorite',lambda:self.toggle_flag('favorite')),
             button('Archive',lambda:self.toggle_flag('local_archive')),None,button('Download selected',self.download,True))
         row(v,button('Select all',lambda:self.repos.selectAll()),button('Clear',lambda:self.repos.clearSelection()),
@@ -331,6 +336,17 @@ class Window(QMainWindow,Explorer):
         drives=self.worker.drives
         accounts=db.rows('account')
         active={a['id'] for a in accounts}
+        issues=[]
+        for a in accounts:
+            if a.get('error'):
+                issues.append('@'+a['id']+' · Refresh failed. '+a['error'])
+            elif a.get('installations')==0:
+                issues.append(f"@{a['id']} · {a['count']} repositories available. Install Branchport on GitHub for private repository access, then refresh.")
+            elif a.get('count')==0:
+                issues.append('@'+a['id']+' · No repositories returned. Check the repository selection on GitHub.')
+        self.access_note.setText('\n'.join(issues))
+        self.access_note.setVisible(bool(issues))
+        self.access_link.setVisible(bool(issues))
         self.account.display(accounts[-1] if accounts else None)
         self.sign_in.setVisible(not accounts)
         self.sign_out.setVisible(bool(accounts))

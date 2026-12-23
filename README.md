@@ -1,6 +1,8 @@
-# Branchport 1.2.2
+# Branchport 1.2.3
 
 ## Account setup
+
+Branchport refreshes connected device accounts at startup and combines the authenticated repository list with installed repositories. Public projects appear even before installation. For missing private projects, choose Manage access on Repositories, install the GitHub App on the intended repositories with Contents read access, then choose Refresh GitHub.
 
 After connecting, the sidebar shows the latest account with a clickable profile picture and username. Use **Log out** to disconnect that account or manage other accounts in Settings. Branchport fetches the public avatar directly from GitHub without an access token. If unavailable, it displays an initial.
 
@@ -34,7 +36,7 @@ The default light theme uses bundled [Inter](src/fonts/OFL.txt). Select Dark the
 7. **Reports & exports** writes seven inventory and history files to %LOCALAPPDATA%\Branchport\Reports. Export a copy to a safe drive, especially backup-manifest.json. After reinstalling, recover a trusted manifest, reconnect GitHub, then review drive mappings. CSV and XLSX imports merge tags, category and unused owner/repository paths by known ID. They cannot restore a Git database.
 8. Exit from the tray before installing a newer build over this version. Uninstall via Windows Installed apps. Keep personal files outside the program directory. The SQLite database, reports, backup roots, repositories and shared Git credentials survive uninstall. Disconnecting stops this app using an account. Revoke OAuth in GitHub or remove shared credentials separately if needed.
 
-For portable use, copy the entire **dist\v1.2.2\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
+For portable use, copy the entire **dist\v1.2.3\Branchport** directory to a writable folder and run **Branchport.exe --portable**. Data is stored alongside it under Data. Leave Windows startup disabled in portable mode. Windows credentials remain machine-specific.
 
 ## Data protection
 

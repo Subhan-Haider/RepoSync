@@ -50,11 +50,18 @@ with tempfile.TemporaryDirectory(dir='.') as root:
     class API:
         def open(self,req,timeout):
             assert req.get_header('Authorization')=='Bearer fixture-access'
-            body={'user':user,'user/installations':{'installations':[{'id':42}]},
+            body={'user':user,'user/repos':[dict(repo,id=4,visibility='public',full_name='Sample/open')],
+                  'user/installations':{'installations':installations},
                   'user/installations/42/repositories':{'repositories':[repo]}}[req.full_url.split('?')[0].split('.com/')[1]]
             return io.BytesIO(json.dumps(body).encode())
     with patch('vault.read',return_value=token),patch('urllib.request.build_opener',return_value=API()):
+        installations=[]
         github.refresh(db,'sample')
+        assert db.get('repo',4)['accounts']==['sample']
+        assert db.get('account','sample')['installations']==0
+        installations.append({'id':42})
+        github.refresh(db,'sample')
+    assert db.get('account','sample')['count']==2
     assert db.get('repo',3)['accounts']==['sample']
     assert token not in str(list(db.db.iterdump()))
     db.db.close()

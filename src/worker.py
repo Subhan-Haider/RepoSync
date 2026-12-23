@@ -21,6 +21,7 @@ class Worker(QObject):
         self.total=0
         self.dirty=False
         self.drives={}
+        self.first_scan=True
         self.thread=threading.Thread(target=self.loop)
         self.thread.start()
 
@@ -46,8 +47,10 @@ class Worker(QObject):
         t=time.time()
         interval=cfg.get('interval',0)
         for a in db.rows('account'):
-            if interval and t>=max(a.get('next',0),db.get('rate',a['id'],{}).get('until',0)):
+            due=(self.first_scan and a.get('device')) or (interval and t>=a.get('next',0))
+            if due and t>=db.get('rate',a['id'],{}).get('until',0):
                 self.add('Refresh',a['id'])
+        self.first_scan=False
         for d in db.rows('dest'):
             if d['volume'] not in drives:
                 if d['status']!='Offline':
@@ -73,8 +76,7 @@ class Worker(QObject):
                 if time.time()<db.get('rate',i,{}).get('until',0):
                     raise ValueError('GitHub rate limit. Waiting for reset.')
                 github.refresh(db,i)
-                if extra and db.get('account',i).get('count')==0:
-                    self.message.emit('Choose repositories','GitHub verified your account but returned no repositories. Install Branchport Desktop on GitHub, grant Contents read access to selected repositories, then refresh.')
+                self.changed.emit()
             except Exception as err:
                 a=db.get('account',i)
                 if a:

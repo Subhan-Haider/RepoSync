@@ -45,14 +45,18 @@ def refresh(db,account):
             if len(batch)<100:
                 return
             page+=1
+    # Device authorization can list public projects before any app installation.
+    # Merge both sources by stable repository ID so a project appears only once.
+    for r in pages('user/repos'):
+        found[r['id']]=r
     if profile.get('device'):
+        installed=0
         for installation in pages('user/installations','installations'):
             if not installation.get('suspended_at'):
+                installed+=1
                 for r in pages(f"user/installations/{int(installation['id'])}/repositories",'repositories'):
                     found[r['id']]=r
-    else:
-        for r in pages('user/repos'):
-            found[r['id']]=r
+        profile['installations']=installed
     for i,r in found.items():
         old=db.get('repo',i,{})
         name=r['full_name']

@@ -1,5 +1,11 @@
 # Branchport release notes
 
+## 1.2.3 — Account repository discovery
+
+Fixed an empty My GitHub Repositories view for signed-in users without an app installation. Branchport now loads the authenticated catalog at startup and merges installation results by repository ID. The repository view provides private access setup guidance and displays refresh errors.
+
+Quit earlier versions from the tray before upgrading. This Windows preview is unsigned.
+
 ## 1.2.2 — Sidebar profile and logout
 
 The sidebar now shows the connected GitHub avatar and username. Click the profile to open GitHub. If the photo cannot load, Branchport shows an initial. Log out removes the selected Branchport credential from Windows after confirmation. Local repositories and the browser session remain intact. Additional accounts can be managed in Settings.
