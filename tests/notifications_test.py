@@ -29,3 +29,39 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     assert Inbox(db).count()==20
     db.db.close()
 print('PASS notification persistence, grouping, quiet hours, actions and errors')
+
+from app import Window
+from inbox_ui import Center
+from unittest.mock import patch
+with tempfile.TemporaryDirectory(dir='.') as tmp:
+    db=Store(tmp)
+    db.save('config',dict(id=1,paused=True,notify=False))
+    w=Window(db)
+    try:
+        folders=[Path(tmp).resolve()/str(i)/'Reports' for i in range(3)]
+        for folder in folders:
+            w.worker.execute('Export',str(folder),'')
+        center=Center(w)
+        center.show()
+        app.processEvents()
+        assert center.direct.text()=='Open folder'
+        center.table.setCurrentCell(1,0)
+        center.reload()
+        assert center.selected()['path']==str(folders[1])
+        with patch('os.startfile') as launch:
+            center.direct.click()
+            launch.assert_called_once_with(str(folders[1]))
+            assert not center.selected()['unread']
+            w.inbox.post('reports',path=str(folders[0]/'missing'))
+            center.reload()
+            center.table.setCurrentCell(0,0)
+            with patch('desktop_ui.QMessageBox.warning') as warning:
+                center.open_selected()
+                warning.assert_called_once()
+                assert launch.call_count==1
+        center.close()
+        print('PASS historical report folder, selection, read state and unavailable path')
+    finally:
+        w.worker.stop=True
+        w.worker.thread.join()
+        db.db.close()

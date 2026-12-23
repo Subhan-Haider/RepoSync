@@ -1,7 +1,8 @@
 """Keyboard, context, inbox and repository workflows for the desktop shell."""
 import os,time,webbrowser
+from pathlib import Path
 from datetime import datetime
-from PySide6.QtWidgets import (QDialog,QVBoxLayout,QListWidget,QAbstractItemView,QMenu,QPlainTextEdit,
+from PySide6.QtWidgets import (QMessageBox,QDialog,QVBoxLayout,QListWidget,QAbstractItemView,QMenu,QPlainTextEdit,
                                QApplication,QPushButton,QLabel,QComboBox)
 from PySide6.QtGui import QShortcut,QKeySequence
 from PySide6.QtCore import Qt,QTimer
@@ -123,6 +124,15 @@ class DesktopUI:
                 self.view_notifications()
             else:
                 self.open_page(8)
+            return
+        if action=='folder' and n['event']=='reports':
+            folder=Path(n['path'])
+            if not folder.is_absolute() or not folder.is_dir():
+                QMessageBox.warning(QApplication.activeModalWidget() or self,'Folder unavailable',f'This report folder is missing or offline.\n\n{folder}\n\nReconnect the drive or generate new reports.')
+                return
+            os.startfile(str(folder))
+            self.inbox.mark(n['id'])
+            self.update_bell()
             return
         self.inbox.mark(n['id'])
         self.update_bell()

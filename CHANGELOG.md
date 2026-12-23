@@ -1,5 +1,9 @@
 # Branchport release notes
 
+## 1.7.9 — Notification actions
+
+- Open report folders directly from notifications, including older exports. Keep paths on one line and preserve selection during refresh.
+
 ## 1.7.8 — Sidebar navigation
 
 - Group workspace pages, highlight the selected page and show the quick search shortcut. Keep profile and logout controls together.

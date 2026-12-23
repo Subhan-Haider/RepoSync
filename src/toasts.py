@@ -13,6 +13,8 @@ def actions(note):
         return [('details','View Details')]
     event=note['event']
     result=[]
+    if event=='reports' and note.get('path'):
+        result.append(('folder','Open Folder'))
     if event in ('new','download','sync','update','conflict','review','failure'):
         result.append(('repo','Open Repository'))
     if note.get('dest') and event in ('sync','download','update','review','conflict'):

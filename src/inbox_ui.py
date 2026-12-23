@@ -1,7 +1,7 @@
 from datetime import datetime
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QGridLayout,QPushButton,
     QTimeEdit,QSpinBox,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView,QLabel)
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor,QIcon,QPixmap,QPainter
 from PySide6.QtCore import Qt,QTime,QTimer
 from workspace import Toggle,caption,card,search
 from library_view import FilterBox
@@ -94,7 +94,7 @@ class Center(QDialog):
         super().__init__(w)
         self.setWindowTitle('Notification center')
         self.inbox=w.worker.inbox
-        self.resize(840,555)
+        self.resize(900,565)
         layout=QVBoxLayout(self)
         layout.setContentsMargins(18,16,18,16)
         layout.setSpacing(12)
@@ -113,11 +113,14 @@ class Center(QDialog):
         row.addWidget(self.filter)
         self.table=QTableWidget(0,3)
         self.table.setHorizontalHeaderLabels(['Received','Notification','Repository or location'])
-        self.table.setColumnWidth(0,150)
+        self.table.setWordWrap(False)
+        self.table.setTextElideMode(Qt.ElideMiddle)
+        self.table.horizontalHeader().setDefaultAlignment(Qt.AlignLeft|Qt.AlignVCenter)
+        self.table.setColumnWidth(0,166)
         self.table.setColumnWidth(1,265)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(38)
+        self.table.verticalHeader().setDefaultSectionSize(46)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -132,11 +135,13 @@ class Center(QDialog):
         self.toggle=control(row,'Mark read',self.flip)
         self.remove=control(row,'Delete',self.delete)
         row.addStretch()
-        self.open=control(row,'View details',self.activate,True)
+        self.open=control(row,'View details',self.activate)
+        self.direct=control(row,'Open folder',self.open_selected,True)
+        self.direct.setToolTip('Open the selected notification target  ·  Enter')
         self.search.textChanged.connect(self.reload)
         self.filter.currentIndexChanged.connect(self.reload)
         self.table.itemSelectionChanged.connect(self.selection)
-        self.table.cellDoubleClicked.connect(lambda *_:self.activate())
+        self.table.cellActivated.connect(lambda *_:self.open_selected())
         self.timer=QTimer(self)
         self.timer.timeout.connect(lambda:self.reload() if self.rev!=self.inbox.revision else None)
         self.timer.start(1000)
@@ -147,6 +152,7 @@ class Center(QDialog):
         return self.notes[i] if 0<=i<len(self.notes) else None
 
     def reload(self,*args):
+        current=self.selected() if hasattr(self,'notes') else None
         self.rev=self.inbox.revision
         mode=self.filter.currentIndex()
         term=self.search.text().casefold().strip()
@@ -162,7 +168,11 @@ class Center(QDialog):
         self.table.blockSignals(True)
         self.table.setRowCount(0)
         self.table.setRowCount(len(self.notes))
+        icons={}
+        selected=0
         for row,n in enumerate(self.notes):
+            if current and current['id']==n['id']:
+                selected=row
             date=datetime.fromtimestamp(n['stamp']).strftime('%b %d, %Y  %H:%M')
             for col,value in enumerate([date,n['title'],n['name'] or n['path'] or n['detail']]):
                 item=QTableWidgetItem(value)
@@ -173,17 +183,54 @@ class Center(QDialog):
                     item.setFont(font)
                     colors=({'info':'#91BAFF','success':'#65D7AC','warning':'#FFC076','error':'#FF9191'}
                             if self.parent().cfg.get('dark') else COLORS)
-                    item.setForeground(QColor(colors[n['level']]))
+                    level=n['level']
+                    if level not in icons:
+                        dot=QPixmap(16,16)
+                        dot.fill(Qt.transparent)
+                        painter=QPainter(dot)
+                        painter.setRenderHint(QPainter.Antialiasing)
+                        painter.setPen(Qt.NoPen)
+                        painter.setBrush(QColor(colors[level]))
+                        painter.drawEllipse(4,4,8,8)
+                        painter.end()
+                        icons[level]=QIcon(dot)
+                    item.setIcon(icons[level])
+                    item.setData(Qt.AccessibleTextRole,level+' '+value+(' unread' if n['unread'] else ' read'))
                 self.table.setItem(row,col,item)
+        if self.notes:
+            self.table.setCurrentCell(selected,0)
         self.table.blockSignals(False)
         self.selection()
 
+    def target(self,n):
+        codes=dict(actions(n))
+        if 'folder' in codes:
+            return 'folder','Open folder'
+        if 'repo' in codes:
+            return 'repo','Open repository'
+        if 'release' in codes:
+            return 'release','View release'
+        return 'open','Go to page'
+
+    def open_selected(self):
+        n=self.selected()
+        if not n:
+            return
+        action,_=self.target(n)
+        if action!='folder':
+            self.accept()
+        self.parent().notice_action(n,action)
+        self.reload()
+
     def selection(self):
         n=self.selected()
+        self.direct.setVisible(bool(n))
+        if n:
+            self.direct.setText(self.target(n)[1])
         for b in (self.toggle,self.remove,self.open):
             b.setEnabled(bool(n))
         self.toggle.setText('Mark read' if not n or n['unread'] else 'Mark unread')
-        self.details.setText('\n'.join(filter(None,[n['name'],n['path'],n['detail'] or n['title']])) if n else
+        self.details.setText('\n'.join(filter(None,[n['name'],n['path'],n['detail'] or ('' if n['path'] else n['title'])])) if n else
                              'Select a notification for details.' if self.notes else 'No notifications here.')
 
     def flip(self):
