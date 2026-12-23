@@ -5,6 +5,8 @@ from PySide6.QtCore import *
 from worker import Worker
 from sync import *
 import backup
+from connect import Connect
+import vault
 from explorer import Explorer, GROUPS
 from datetime import timedelta
 
@@ -128,7 +130,7 @@ class Window(QMainWindow,Explorer):
         self.account=label('','muted')
         rail.addWidget(self.account)
         rail.addWidget(button('Connect GitHub',self.connect_account,True))
-        rail.addWidget(label('   Branchport   ·   1.1.0','muted'))
+        rail.addWidget(label('   Branchport   ·   1.2.0','muted'))
         body=QVBoxLayout()
         body.setContentsMargins(24,25,30,18)
         body.setSpacing(16)
@@ -257,10 +259,10 @@ class Window(QMainWindow,Explorer):
         for grid in [self.events,self.recent]:
             grid.sortItems(0,Qt.DescendingOrder)
             grid.cellDoubleClicked.connect(lambda r,c,g=grid:self.show_text('Activity',g.item(r,4).text()))
-        v=self.page('Accounts use browser sign-in through Git Credential Manager and Windows Credential Manager.')
-        self.accounts=self.grid(v,'GitHub account|Last refresh')
+        v=self.page('Approve access on GitHub in your browser. Branchport keeps your access token in Windows Credential Manager.')
+        self.accounts=self.grid(v,'GitHub account|Profile name|Last refresh|Access')
         self.accounts.setMaximumHeight(130)
-        row(v,button('Connect account',self.connect_account),button('Disconnect',self.disconnect),None)
+        row(v,button('Connect GitHub',self.connect_account,True),button('View profile',lambda:webbrowser.open('https://github.com/'+self.selected(self.accounts))),button('Disconnect',self.disconnect),None)
         self.default=QLineEdit(self.cfg.get('default',''))
         self.default.setPlaceholderText('Default download root')
         row(v,self.default,button('Browse',self.choose_default))
@@ -322,8 +324,8 @@ class Window(QMainWindow,Explorer):
         drives=self.worker.drives
         accounts=db.rows('account')
         active={a['id'] for a in accounts}
-        self.account.setText('   '+(accounts[0]['id'] if accounts else 'No account connected'))
-        self.accounts.fill([(a['id'],a['id'],a['last']) for a in accounts])
+        self.account.setText('   '+('@'+accounts[-1].get('login',accounts[-1]['id']) if accounts else 'No account connected'))
+        self.accounts.fill([(a['id'],'@'+a.get('login',a['id']),a.get('name',''),a['last'],a.get('error') or ('Reconnect' if a.get('expires') and a['expires']<=datetime.now().timestamp() else 'Connected')) for a in accounts])
         counts={}
         for d in ds:counts[d['repo']]=counts.get(d['repo'],0)+1
         cutoff=(datetime.now().astimezone()-timedelta(days=30)).isoformat()
@@ -395,12 +397,21 @@ class Window(QMainWindow,Explorer):
     def idle(self):
         if self.worker.pending:raise ValueError('Wait for the current queue to finish')
     def connect_account(self):
-        name,ok=QInputDialog.getText(self,'Connect GitHub','GitHub username for browser authorization')
-        if ok:self.worker.add('Connect',name.strip().lower())
+        dialog=Connect(self)
+        if dialog.exec() and dialog.profile:
+            profile=dialog.profile
+            self.db.save('account',profile)
+            self.render()
+            self.nav.setCurrentRow(9)
+            self.status.setText('Connected as @'+profile['login']+(' · Resume to load repositories' if self.worker.paused else ''))
+            self.worker.add('Refresh',profile['id'],'authorized')
+        dialog.deleteLater()
     def disconnect(self):
         self.idle()
         a=self.selected(self.accounts)
-        if self.ask('Disconnect '+a+' from Branchport? Local data stays. Shared Git credentials remain in Windows Credential Manager.'):
+        if self.ask('Disconnect '+a+' and remove its Branchport credential? Local copies and shared Git credentials stay in place.'):
+            if self.db.get('account',a).get('device'):
+                vault.delete(a)
             self.db.remove('account',a)
             self.render()
     def refresh(self):

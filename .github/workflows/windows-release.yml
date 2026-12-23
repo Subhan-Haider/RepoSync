@@ -37,6 +37,8 @@ jobs:
           python -m pip install -r requirements.txt
       - name: Test catalog
         run: python tests/catalog.py
+      - name: Test browser authorization states and repository access
+        run: python tests/device_flow.py
       - name: Test public discovery, permissions, and library UI
         run: python tests/public_ui.py
       - name: Test Git copies, backups and reports
