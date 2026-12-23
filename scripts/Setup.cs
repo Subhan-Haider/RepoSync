@@ -55,7 +55,7 @@ partial class Setup {
      if(delete){File.Delete(p);continue;}
      dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
      dynamic link=shell.CreateShortcut(p);
-     link.TargetPath=exe;link.WorkingDirectory=home;link.Save();
+     link.TargetPath=exe;link.IconLocation=exe+",0";link.WorkingDirectory=home;link.Save();
    }
  }
  [STAThread] static void Main(string[] args){

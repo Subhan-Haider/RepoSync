@@ -1,5 +1,10 @@
 # Branchport release notes
 
+## 1.8.5 — Branchport icons
+
+- Embed the Branchport logo in Windows Setup, the desktop executable and shortcuts at ten display sizes.
+- Includes the portable-session setup fix from 1.8.4.
+
 ## 1.8.4 — Windows Setup
 
 - Allow setup alongside running portable copies. Still protect an active installed executable.
