@@ -13,7 +13,10 @@ RequestExecutionLevel user
 !define BRIDGE "$PLUGINSDIR\Bridge.exe"
 Name "Branchport"
 Caption "Branchport Setup"
-OutFile "..\dist\Branchport-Setup.exe"
+!ifndef OUTPUT
+!define OUTPUT "..\dist\Branchport-Setup.exe"
+!endif
+OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\Branchport"
 VIProductVersion "${NUMERIC}.0"
 VIAddVersionKey "ProductName" "Branchport"

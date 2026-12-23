@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$App, [switch]$TestInstall)
+param([Parameter(Mandatory=$true)][string]$App, [switch]$TestInstall, [string]$Output)
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot\.."
 $App=(Resolve-Path -LiteralPath $App).Path
@@ -52,5 +52,7 @@ if ($TestInstall) {
     & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:x64 /out:build\Bridge.exe build\test.cs scripts\Upgrade.cs
     if($LASTEXITCODE){throw 'Test helper compilation failed'}
 }
-& $nsis /V2 "/DAPP=$App" "/DVERSION=$version" "/DNUMERIC=$numeric" "/DBYTES=$bytes" "/DMIB=$([Math]::Ceiling($bytes/1MB))" "/DKIB=$([Math]::Ceiling($bytes/1KB))" $source
+$outputDefine = @()
+if ($Output -and !$TestInstall) { $outputDefine += "/DOUTPUT=$([IO.Path]::GetFullPath($Output))" }
+& $nsis /V2 @outputDefine "/DAPP=$App" "/DVERSION=$version" "/DNUMERIC=$numeric" "/DBYTES=$bytes" "/DMIB=$([Math]::Ceiling($bytes/1MB))" "/DKIB=$([Math]::Ceiling($bytes/1KB))" $source
 if($LASTEXITCODE){throw 'Wizard compilation failed'}
