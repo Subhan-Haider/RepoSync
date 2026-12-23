@@ -14,7 +14,7 @@ def verify(b):
 
 def backup(db,d,base,keep=0):
     p=owned(d)
-    folder=resolve(base)/'Branchport'/str(d['repo'])
+    folder=resolve(base)/'RepoSync'/str(d['repo'])
     check(folder).mkdir(parents=True,exist_ok=True)
     file=folder/(uid()+'.bundle')
     if folder.is_relative_to(p):

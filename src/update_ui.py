@@ -102,7 +102,7 @@ class Manager(QObject):
         self.cfg['last']=datetime.now().strftime('%Y-%m-%d %H:%M')
         self.cfg['latest']=m['version'] if m else github.VERSION
         if m and self.cfg.get('available',True) and self.cfg.get('announced')!=m['version']:
-            self.w.inbox.post('version','Branchport '+m['version'],'Open Software Updates in Settings.')
+            self.w.inbox.post('version','RepoSync '+m['version'],'Open Software Updates in Settings.')
             self.cfg['announced']=m['version']
         self.db.save('updates',self.cfg)
         self.status='Verified and ready to install' if package else 'Update available' if m else 'Up to date'
@@ -145,7 +145,7 @@ class Manager(QObject):
     def show(self):
         if os.name!='nt':
             import webbrowser
-            webbrowser.open('https://github.com/Subhan-Haider/Branchport/releases')
+            webbrowser.open('https://github.com/Subhan-Haider/RepoSync/releases')
             return
         if self.dialog:
             self.dialog.raise_()
@@ -227,7 +227,7 @@ class Manager(QObject):
         control(row,'Close',dlg.accept)
         def refresh():
             m=self.release or {}
-            info.setText('Branchport '+github.VERSION+'     ·     Latest '+self.cfg.get('latest','Unknown'))
+            info.setText('RepoSync '+github.VERSION+'     ·     Latest '+self.cfg.get('latest','Unknown'))
             meta.setText('Last check  '+self.cfg.get('last','Never')+(f"     ·     {m['date']}    {m['size']/1048576:.1f} MB" if m else ''))
             status.setText(self.status)
             bar.setVisible(self.running or bool(self.package))

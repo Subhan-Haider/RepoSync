@@ -7,10 +7,10 @@ from nacl.signing import VerifyKey
 from release_key import PUBLIC_KEY
 import github
 
-REPO='Subhan-Haider/Branchport'
+REPO='Subhan-Haider/RepoSync'
 BASE='https://api.github.com/repos/'+REPO+'/releases'
 KEY=VerifyKey(base64.b64decode(PUBLIC_KEY))
-FILE='Branchport-Setup.exe'
+FILE='RepoSync-Setup.exe'
 
 def verify(raw,sig,version):
     KEY.verify(raw,sig)
@@ -47,7 +47,7 @@ class Feed:
         self.opener=urllib.request.build_opener(github.NoRedirect)
 
     def get(self,suffix,binary=False):
-        headers={'User-Agent':'Branchport','Accept':'application/octet-stream' if binary else 'application/vnd.github+json',
+        headers={'User-Agent':'RepoSync','Accept':'application/octet-stream' if binary else 'application/vnd.github+json',
                  'Authorization':'Bearer '+self.token}
         try:
             return self.opener.open(urllib.request.Request(BASE+suffix,headers=headers),timeout=35)
@@ -146,4 +146,4 @@ def connected_feed(db):
             return feed
         except (RuntimeError,urllib.error.HTTPError):
             continue
-    raise RuntimeError('Connect GitHub with read access to Branchport. Check account expiry and API limits.')
+    raise RuntimeError('Connect GitHub with read access to RepoSync. Check account expiry and API limits.')

@@ -24,7 +24,7 @@ def api(db, path):
     if remaining > 0:
         raise ValueError(f'GitHub rate limit. Retry in {int(remaining)+1} seconds.')
     req = request.Request('https://api.github.com/' + path, headers={
-        'User-Agent':'Branchport', 'Accept':'application/vnd.github+json'})
+        'User-Agent':'RepoSync', 'Accept':'application/vnd.github+json'})
     try:
         response = request.build_opener(NoRedirect).open(req, timeout=30)
     except error.HTTPError as exc:

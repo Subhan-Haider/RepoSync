@@ -7,9 +7,9 @@ root=Path(sys.argv[1])/'_internal'/'Legal'
 root.mkdir(parents=True,exist_ok=True)
 for src in ['LICENSE','docs/PRIVACY.md','README.md']:
     shutil.copyfile(src,root/Path(src).name)
-texts=['''Branchport | Third-party software notices
+texts=['''RepoSync | Third-party software notices
 Project maintainer on GitHub: Subhan-Haider
-Branchport is distributed under Apache License 2.0. No separate EULA is added.
+RepoSync is distributed under Apache License 2.0. No separate EULA is added.
 Copyright notices belong to the respective contributors and are reproduced below.
 Git for Windows is installed separately with your permission.
 
@@ -19,8 +19,8 @@ https://code.qt.io/cgit/pyside/pyside-setup.git/tag/?h=v6.11.2
 The separate Qt libraries can be replaced with compatible builds. See the included LGPL and GPL texts.
 Python includes additional software notices in its license. SQLite is in the public domain. See https://sqlite.org/copyright.html.
 Project and support links
-https://github.com/Subhan-Haider/Branchport
-https://github.com/Subhan-Haider/Branchport/issues
+https://github.com/Subhan-Haider/RepoSync
+https://github.com/Subhan-Haider/RepoSync/issues
 ''']
 def add(title,path):
     texts.append(title+'\n'+Path(path).read_text(encoding='utf-8-sig',errors='replace'))

@@ -16,7 +16,7 @@ def target(r,base):
 
 def owned(d):
     p=resolve(d)
-    marker=check(p/'.git'/'branchport-id')
+    marker=check(p/'.git'/'RepoSync-id')
     if not marker.is_file() or marker.read_text()!=d['id']:
         raise Conflict('Unrecognized folder. Choose a new destination.')
     return p
@@ -34,9 +34,9 @@ def synchronize(d,r,account,remote=None,push=False,switch='',check_only=False,to
         if d.get('first'):
             raise Conflict('Previously downloaded folder missing. Review before replacing.')
         p.parent.mkdir(parents=True,exist_ok=True)
-        temp=p.with_name('.branchport-'+uid())
+        temp=p.with_name('.RepoSync-'+uid())
         git('clone','--origin','origin','--',url,str(temp),cwd=p.parent)
-        (temp/'.git'/'branchport-id').write_text(d['id'])
+        (temp/'.git'/'RepoSync-id').write_text(d['id'])
         if resolve(d)!=p:
             raise OSError('Volume changed')
         temp.rename(p)

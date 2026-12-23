@@ -50,7 +50,7 @@ class Connect(QDialog):
         self.start()
 
     def start(self):
-        self.hint.setText('Branchport will copy your code and open github.com/login/device. Review the permissions on GitHub before approving.')
+        self.hint.setText('RepoSync will copy your code and open github.com/login/device. Review the permissions on GitHub before approving.')
         self.hint.show()
         self.stop.set()
         self.stop=threading.Event()

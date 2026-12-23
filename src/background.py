@@ -39,10 +39,10 @@ def startup(enabled):
     if os.name!='nt':return
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Run') as key:
         if enabled:
-            winreg.SetValueEx(key,'Branchport',0,winreg.REG_SZ,subprocess.list2cmdline(command()+['--tray']))
+            winreg.SetValueEx(key,'RepoSync',0,winreg.REG_SZ,subprocess.list2cmdline(command()+['--tray']))
         else:
             try:
-                winreg.DeleteValue(key,'Branchport')
+                winreg.DeleteValue(key,'RepoSync')
             except FileNotFoundError:
                 pass
 

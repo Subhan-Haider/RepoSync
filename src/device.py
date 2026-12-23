@@ -17,7 +17,7 @@ class Retry(Exception):
         self.seconds=seconds
 
 def request(path,fields=None,token=None):
-    headers={'User-Agent':'Branchport','Accept':'application/json'}
+    headers={'User-Agent':'RepoSync','Accept':'application/json'}
     if token:
         headers['Authorization']='Bearer '+token
     body=urllib.parse.urlencode(dict(client_id=CLIENT,**fields)).encode() if fields is not None else None
