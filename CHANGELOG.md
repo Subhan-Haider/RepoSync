@@ -1,6 +1,8 @@
 # Branchport release notes
 
-## 1.8.1 — Automatic software updates
+## 1.8.2 — Automatic software updates
+
+- Packaging fix — Include the native signature verification dependency in the Windows bundle.
 
 - New features — Discover and download signed Windows releases in the background. Choose Stable or Beta in Settings → Software Updates.
 - Improvements — Open updates from the notification center and review signed notes and installation history. Install on demand, at idle or on exit.
