@@ -1,0 +1,95 @@
+import ctypes, json, os, re, sqlite3, subprocess, threading, uuid
+from pathlib import Path
+from datetime import datetime
+
+def now():
+    return datetime.now().astimezone().isoformat(timespec='seconds')
+
+class Store:
+    def __init__(self, root):
+        self.root = Path(root)
+        self.root.mkdir(exist_ok=True, parents=True)
+        self.lock = threading.RLock()
+        self.db = sqlite3.connect(self.root/'library.db', check_same_thread=False)
+        self.db.executescript("""
+        pragma journal_mode=WAL;
+        create table if not exists items(kind text,id text,data text, primary key(kind,id));
+        create table if not exists events(time text,kind text,name text,status text,detail text);
+        """)
+    def rows(self,k):
+        with self.lock:
+            return [json.loads(x[0]) for x in self.db.execute('select data from items where kind=?',(k,))]
+    def get(self,k,i,default=None):
+        with self.lock:
+            row=self.db.execute('select data from items where kind=? and id=?',(k,str(i))).fetchone()
+            return json.loads(row[0]) if row else default
+    def save(self,k,item):
+        with self.lock,self.db:
+            self.db.execute('replace into items values(?,?,?)',(k,str(item['id']),json.dumps(item)))
+    def remove(self,k,i):
+        with self.lock,self.db:
+            self.db.execute('delete from items where kind=? and id=?',(k,str(i)))
+    def log(self,*args):
+        with self.lock,self.db:
+            self.db.execute('insert into events values(?,?,?,?,?)',(now(),*args))
+    def history(self,n=500):
+        with self.lock:
+            return list(self.db.execute('select * from events order by rowid desc limit ?',(n,)))
+
+def volumes():
+    result={}
+    api=ctypes.windll.kernel32
+    for letter in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ':
+        root=letter+':\\'
+        buf=ctypes.create_unicode_buffer(128)
+        if api.GetDriveTypeW(root) in (2,3) and api.GetVolumeNameForVolumeMountPointW(root,buf,128):
+            result[buf.value]=root
+    return result
+
+def location(path):
+    p=Path(path)
+    if not p.is_absolute() or '..' in p.parts or any(':' in s or s.endswith((' ','.')) for s in p.parts[1:]):
+        raise ValueError('Choose an absolute local folder')
+    for key,drive in volumes().items():
+        if drive.lower()==p.anchor.lower():
+            check(p)
+            return dict(volume=key,path=str(p))
+    raise ValueError('Volume unavailable')
+
+def check(p):
+    for part in [p,*p.parents]:
+        if part.is_symlink() or part.is_junction():
+            raise ValueError('Linked paths are unsupported')
+    return p
+
+def resolve(d):
+    drive=volumes().get(d['volume'])
+    if not drive:
+        raise OSError('Drive offline')
+    p=Path(d['path'])
+    if not p.is_absolute() or '..' in p.parts or any(':' in s or s.endswith((' ','.')) for s in p.parts[1:]):
+        raise ValueError('Unsafe stored path')
+    return check(Path(drive)/p.relative_to(p.anchor))
+
+def run(*args,cwd=None,stdin=None,timeout=1800):
+    env={k:v for k,v in os.environ.items() if not k.startswith(('GIT_','GCM_'))}
+    env.update(GIT_TERMINAL_PROMPT='0',GCM_INTERACTIVE='never',GCM_CREDENTIAL_STORE='wincred')
+    if args[:3]==('credential-manager','github','login'):
+        env.pop('GCM_INTERACTIVE')
+    exe=Path(os.environ['ProgramFiles'])/'Git/cmd/git.exe'
+    if not exe.exists():
+        exe=Path(os.environ['LOCALAPPDATA'])/'Programs/Git/cmd/git.exe'
+    if not exe.exists():
+        raise RuntimeError('Install Git for Windows with Credential Manager')
+    if hasattr(os,'add_dll_directory') and getattr(__import__('sys'),'frozen',False):
+        ctypes.windll.kernel32.SetDllDirectoryW(None)
+    proc=subprocess.run([exe,'-c','core.hooksPath=NUL','-c','credential.helper=',
+        '-c','credential.helper=manager','-c','core.fsmonitor=false',*args],
+        cwd=cwd,input=stdin or '',capture_output=True,encoding='utf8',errors='replace',
+        timeout=timeout,env=env,creationflags=subprocess.CREATE_NO_WINDOW)
+    if proc.returncode:
+        raise RuntimeError(proc.stderr.strip()[-900:] or 'Git operation failed')
+    return proc.stdout.strip()
+
+def uid():
+    return uuid.uuid4().hex

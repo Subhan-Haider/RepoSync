@@ -1,0 +1,179 @@
+import queue,time,traceback
+from PySide6.QtCore import QObject,Signal
+import github,reports,backup
+from sync import *
+
+class Worker(QObject):
+    changed=Signal()
+    progress=Signal(str,int,int)
+    message=Signal(str,str)
+    finished=Signal()
+    def __init__(self,db):
+        super().__init__()
+        self.db=db
+        self.jobs=queue.Queue()
+        self.pending=set()
+        self.stop=False
+        self.paused=db.get('config',1,{}).get('paused',False)
+        self.queue_lock=threading.Lock()
+        self.total=0
+        self.dirty=False
+        self.drives={}
+        self.thread=threading.Thread(target=self.loop)
+        self.thread.start()
+
+    def add(self,k,i='',extra=''):
+        job=(k,i,extra)
+        with self.queue_lock:
+            if job in self.pending or (k=='Sync' and ('Sync',i,'' if extra else 'manual') in self.pending):
+                return
+            self.pending.add(job)
+            self.total+=1
+            self.jobs.put(job)
+
+    def schedule(self):
+        db=self.db
+        cfg=db.get('config',1,{})
+        drives=volumes()
+        online=drives.keys()-self.drives.keys()
+        if self.drives!=drives:
+            self.drives=drives
+            self.changed.emit()
+        if self.paused:
+            return
+        t=time.time()
+        interval=cfg.get('interval',0)
+        for a in db.rows('account'):
+            if interval and t>=a.get('next',0):
+                self.add('Refresh',a['id'])
+        for d in db.rows('dest'):
+            if d['volume'] not in drives:
+                if d['status']!='Offline':
+                    d.update(status='Offline',retry=True)
+                    db.save('dest',d)
+                    self.dirty=True
+                continue
+            if (interval and (t>=d.get('next',0) or (cfg.get('usb',True) and d['volume'] in online))) or d['status']=='Running' or (d.get('retry') and d.get('requested')):
+                self.add('Sync',d['id'])
+            if cfg.get('hours') and d.get('last') and t>=d.get('backupNext',0):
+                self.add('Backup',d['id'])
+
+    def execute(self,k,i,extra):
+        db=self.db
+        cfg=db.get('config',1,{})
+        if k in ('Connect','Refresh'):
+            if time.time()<db.get('rate',i,{}).get('until',0):
+                raise ValueError('GitHub rate limit. Waiting for reset.')
+            try:
+                github.refresh(db,i,k=='Connect')
+            finally:
+                a=db.get('account',i)
+                if a:
+                    a['next']=time.time()+max(300,cfg.get('interval',0))
+                    db.save('account',a)
+        elif k=='Export':
+            reports.export(db,i)
+        elif k=='Import':
+            return str(reports.merge(db,i))+' rows matched'
+        elif k=='Verify':
+            return str(backup.verify(db.get('backup',i)))
+        elif k=='Restore':
+            return str(backup.restore(db.get('backup',i),extra))
+        elif k=='Inspect':
+            p=owned(db.get('dest',i))
+            if extra=='README':
+                file=next(x for x in p.iterdir() if x.name.lower().startswith('readme') and x.is_file())
+                with check(file).open('rb') as f:
+                    content=f.read(250000).decode('utf8','replace')
+            else:
+                content=run(*{'Branches':['branch','-avv'],'Tags':['tag'],'Commits':['log','--all','--oneline','-100'],
+                    'Review':['status','-sb']}[extra],cwd=p)
+                if extra=='Review':
+                    content+='\n'+run('diff','HEAD','--stat',cwd=p)+'\n'+run('log','--left-right','--oneline','-80','HEAD...@{u}',cwd=p)
+            self.message.emit(extra,content or 'No entries')
+        else:
+            d=db.get('dest',i)
+            if not d:
+                return
+            r=db.get('repo',d['repo'])
+            if k=='Backup':
+                d['backupNext']=time.time()+max(1,cfg.get('hours',0))*3600
+                db.save('dest',d)
+                bases=db.rows('base')
+                if not bases:
+                    raise ValueError('Add a backup folder first')
+                errors=[]
+                for base in bases:
+                    try:
+                        b=backup.backup(db,d,base,cfg.get('keep',0))
+                        db.log(k,r['name'],'Saved',b['path'])
+                    except Exception as e:
+                        errors.append(str(e))
+                if errors:
+                    raise ValueError('\n'.join(errors))
+            else:
+                d.update(status='Running',error='',requested=bool(extra) or d.get('requested',False))
+                db.save('dest',d)
+                try:
+                    account=next((a for a in r['accounts'] if db.get('account',a)),None)
+                    if not account:
+                        raise Conflict('Reconnect or refresh your GitHub account')
+                    synchronize(d,r,account,push=k=='Push')
+                    d.update(retry=False,requested=False)
+                except Exception as e:
+                    offline=d['volume'] not in volumes()
+                    d.update(status='Offline' if offline else 'Review' if isinstance(e,Conflict) else 'Error',
+                             error=str(e),retry=offline)
+                    raise
+                finally:
+                    d['next']=time.time()+max(cfg.get('interval',0),30)
+                    db.save('dest',d)
+                return d['path']+' '+d.get('hash','')
+        return ''
+
+    def loop(self):
+        tick=0
+        report=0
+        while not self.stop:
+            try:
+                if time.time()>tick:
+                    tick=time.time()+4
+                    self.schedule()
+                if self.dirty and (self.jobs.empty() or time.time()>report):
+                    self.dirty=False
+                    report=time.time()+60
+                    self.changed.emit()
+                    if self.db.get('config',1,{}).get('reports',True):
+                        reports.export(self.db,self.db.root/'Reports')
+                if self.paused:
+                    time.sleep(.3)
+                    continue
+                try:
+                    job=self.jobs.get(timeout=.5)
+                except queue.Empty:
+                    continue
+                k,i,extra=job
+                name=str(i)
+                d=self.db.get('dest',i)
+                if d:
+                    name=self.db.get('repo',d['repo'])['name']
+                self.progress.emit(k+'   '+name,self.total-len(self.pending),self.total)
+                try:
+                    detail=self.execute(*job)
+                    self.db.log(k,name,'OK',detail or '')
+                except Exception as e:
+                    self.db.log(k,name,'Failed',str(e))
+                    if k not in ('Sync','Refresh','Backup') or extra:
+                        self.message.emit(k+' failed',str(e))
+                finally:
+                    with self.queue_lock:
+                        self.pending.discard(job)
+                        self.dirty=True
+                        if not self.pending:
+                            self.total=0
+                            self.progress.emit('Queue finished',0,0)
+            except Exception as e:
+                self.db.log('System','Worker','Failed',str(e))
+                self.changed.emit()
+                time.sleep(1)
+        self.finished.emit()

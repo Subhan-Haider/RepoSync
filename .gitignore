@@ -1,0 +1,35 @@
+# Python and local tooling
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.idea/
+.vscode/
+
+# Generated application and installer
+*.spec
+build/
+dist/
+*.exe
+*.log
+build-log*.txt
+
+# Application data and temporary test repositories
+smoke-data/
+tmp*/
+Data/
+Reports/
+*.db*
+*.sqlite*
+*.bundle
+*.lock
+
+# Local credentials and signing material
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+Thumbs.db
+Desktop.ini

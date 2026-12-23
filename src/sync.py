@@ -1,0 +1,72 @@
+from core import *
+
+class Conflict(Exception):
+    pass
+
+def target(r,base):
+    if not re.fullmatch(r'[\w.-]+/[\w.-]+',r['name']) or any(os.path.isreserved(s) or s in ('.','..') for s in r['name'].split('/')):
+        raise ValueError('Invalid repository path')
+    path=Path(base)/r['name']
+    if path.exists():
+        raise ValueError(f'Folder already exists: {path}')
+    return dict(id=uid(),repo=r['id'],status='Pending',**location(path))
+
+def owned(d):
+    p=resolve(d)
+    marker=check(p/'.git'/'branchport-id')
+    if not marker.is_file() or marker.read_text()!=d['id']:
+        raise Conflict('Unrecognized folder. Choose a new destination.')
+    return p
+
+def synchronize(d,r,account,remote=None,push=False):
+    p=resolve(d)
+    url=remote or 'https://github.com/'+r['name']+'.git'
+    def git(*args,cwd=p):
+        return run('-c','credential.username='+account,*args,cwd=cwd)
+    if not p.exists():
+        if d.get('first'):
+            raise Conflict('Previously downloaded folder missing. Review before replacing.')
+        p.parent.mkdir(parents=True,exist_ok=True)
+        temp=p.with_name('.branchport-'+uid())
+        git('clone','--origin','origin','--',url,str(temp),cwd=p.parent)
+        (temp/'.git'/'branchport-id').write_text(d['id'])
+        if resolve(d)!=p:
+            raise OSError('Volume changed')
+        temp.rename(p)
+        d['first']=now()
+    owned(d)
+    if not d.get('first'):
+        d['first']=now()
+    d['path']=str(p)
+    branch=d['branch']=git('branch','--show-current')
+    if git('status','--porcelain','--untracked-files=normal'):
+        raise Conflict('Local edits. Commit or move them before retrying.')
+    if any((p/'.git'/flag).exists() for flag in ['MERGE_HEAD','REBASE_HEAD','rebase-merge','rebase-apply','CHERRY_PICK_HEAD','REVERT_HEAD','BISECT_LOG']):
+        raise Conflict('Finish the active Git operation first.')
+    if branch!=r['default']:
+        raise Conflict('Expected default branch '+r['default']+'. Review your checkout.')
+    origin=git('remote','get-url','origin')
+    if origin!=url:
+        if not remote and origin==d.get('origin'):
+            git('remote','set-url','origin',url)
+        else:
+            raise Conflict('Unexpected origin URL')
+    d['origin']=url
+    ref='refs/remotes/origin/'+branch
+    git('fetch','--prune','--tags','origin')
+    if not git('branch','--list'):
+        if not git('branch','-r'):
+            d.update(status='Empty',last=now())
+            return
+        git('checkout','--no-overwrite-ignore','-b',branch,ref)
+    ahead,behind=map(int,git('rev-list','--left-right','--count','HEAD...'+ref).split())
+    d['hash']=git('rev-parse','HEAD')
+    if ahead:
+        if behind or not push:
+            raise Conflict(f'{ahead} local, {behind} remote commits. Review before continuing.')
+        if git('remote','get-url','--push','--all','origin')!=url:
+            raise Conflict('Unexpected push URL')
+        git('push','origin','HEAD:refs/heads/'+branch)
+    elif behind:
+        git('merge','--ff-only','--no-overwrite-ignore',ref)
+    d.update(hash=git('rev-parse','HEAD'),last=now(),status='Synced')
