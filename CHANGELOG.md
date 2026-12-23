@@ -1,5 +1,10 @@
 # Branchport release notes
 
+## 1.8.4 — Windows Setup
+
+- Allow setup alongside running portable copies. Still protect an active installed executable.
+- Explain how to launch the installed app when another copy holds the desktop session. Portable data stays in its original location.
+
 ## 1.8.3 — Automatic software updates
 
 - Shutdown fix — Safely exit when no update check has started.

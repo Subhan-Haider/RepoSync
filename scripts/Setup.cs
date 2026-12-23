@@ -14,6 +14,36 @@ partial class Setup {
  static string key=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Branchport";
  static string exe=Path.Combine(home,"Branchport.exe");
  static string quote(string s){return "\""+s+"\"";}
+ static bool installedRunning(){
+   foreach(var process in Process.GetProcessesByName("Branchport")){
+     using(process){
+       try{
+         if(String.Equals(process.MainModule.FileName,exe,StringComparison.OrdinalIgnoreCase))return true;
+       }catch(InvalidOperationException){}
+       catch(System.ComponentModel.Win32Exception){}
+     }
+   }
+   // Fail before extraction if an inaccessible process is using this executable.
+   if(File.Exists(exe)){
+     try{using(File.Open(exe,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){}}
+     catch(IOException){return true;}
+   }
+   return false;
+ }
+ static bool desktopBusy(){
+   string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Branchport","desktop.lock");
+   if(!File.Exists(path))return false;
+   try{
+     using(var stream=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+     using(var reader=new StreamReader(stream)){
+       int pid;
+       if(!int.TryParse(reader.ReadLine(),out pid))return false;
+       using(var owner=Process.GetProcessById(pid))return owner.ProcessName.Equals("Branchport",StringComparison.OrdinalIgnoreCase);
+     }
+   }catch(ArgumentException){return false;}
+   catch(InvalidOperationException){return false;}
+   catch(IOException){return true;}
+ }
  static bool haveGit(){
    return new[]{Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs")}.Any(root=>
      File.Exists(Path.Combine(root,"Git","cmd","git.exe")) &&
@@ -35,7 +65,7 @@ partial class Setup {
    if(test)home=Path.GetFullPath(args[1]);
    if(!test){
     if(MessageBox.Show(remove?"Remove Branchport? Your library, backups and repositories will stay in place.":"Install or update Branchport VERSION_TEXT for your account?\n"+home+"\nRequires Git for Windows with Credential Manager.","Branchport",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
-    if(Process.GetProcessesByName("Branchport").Length>0)throw new Exception("Quit Branchport from the tray first.");
+    if(installedRunning())throw new Exception("The installed copy is in use. Exit Branchport from the system tray and retry.\n"+exe);
    }
    var self=Application.ExecutablePath;
    var list=Path.Combine(home,"installed.files");
@@ -72,13 +102,17 @@ partial class Setup {
    }
    if(test)return;
    var setup=Path.Combine(home,"Setup.exe");
-   if(self!=setup)File.Copy(self,setup,true);
+   if(!String.Equals(self,setup,StringComparison.OrdinalIgnoreCase))File.Copy(self,setup,true);
    links(false);
    using(var reg=Registry.CurrentUser.CreateSubKey(key)){
      reg.SetValue("DisplayName","Branchport");
      reg.SetValue("DisplayVersion","VERSION_TEXT");
      reg.SetValue("DisplayIcon",exe);
      reg.SetValue("UninstallString",quote(setup)+" /remove");
+   }
+   if(desktopBusy()){
+     MessageBox.Show("Branchport VERSION_TEXT is installed.\n\nAnother copy is running. Choose Exit Application from its tray menu, then open Branchport from the Start menu.\n\nPortable libraries stay in their original Data folders.","Branchport",MessageBoxButtons.OK,MessageBoxIcon.Information);
+     return;
    }
    Process.Start(exe);
  }catch(Exception e){if(args.Contains("/extract"))throw;MessageBox.Show(e.Message,"Branchport");}
