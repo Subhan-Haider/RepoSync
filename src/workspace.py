@@ -3,7 +3,7 @@ from collections import Counter
 from datetime import datetime
 from PySide6.QtCore import Qt, QRect, QSize
 from PySide6.QtGui import QPainter,QColor,QFontMetrics
-from PySide6.QtWidgets import (QFrame,QLabel,QVBoxLayout,QHBoxLayout,QGridLayout,
+from PySide6.QtWidgets import (QSizePolicy,QFrame,QLabel,QVBoxLayout,QHBoxLayout,QGridLayout,
     QMenu,QPushButton,QStyledItemDelegate,QStyle,QWidget,QLineEdit,QProgressBar,QCheckBox)
 from library_view import PATHS, COLORS, SEARCH, icon, size_text
 
@@ -102,24 +102,35 @@ class LanguageBar(QWidget):
 
 class Dashboard:
     def __init__(self,v,row,button,nav):
-        strip=QFrame()
-        strip.setObjectName('metrics')
-        tiles=QHBoxLayout(strip)
-        tiles.setContentsMargins(16,12,16,12)
-        tiles.setSpacing(18)
-        v.addWidget(strip)
+        tiles=QHBoxLayout()
+        tiles.setSpacing(10)
+        v.addLayout(tiles)
         self.tiles=[]
-        for name,symbol in [('Repositories',1),('Downloaded',4),('Connected drives',5),('Backup storage',6)]:
-            c=QVBoxLayout()
-            tiles.addLayout(c,1)
-            value=caption('0','metric')
-            detail=caption('')
+        for name,page in [('Repositories',1),('Downloaded',4),('Connected drives',5),('Backup storage',6)]:
+            tile=QPushButton()
+            tile.setObjectName('summaryTile')
+            tile.setCursor(Qt.PointingHandCursor)
+            tile.setToolTip('Open '+nav.item(page).text())
+            tile.clicked.connect(lambda checked=False,index=page:nav.setCurrentRow(index))
+            tile.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Fixed)
+            tiles.addWidget(tile,1)
+            c=QVBoxLayout(tile)
+            c.setContentsMargins(14,11,14,11)
+            c.setSpacing(3)
             mark=QLabel()
-            mark.setPixmap(icon(PATHS[symbol],'#7587a1').pixmap(17,17))
-            row(c,mark,caption(name,'body'),None)
+            mark.setObjectName('summaryIcon')
+            mark.setAlignment(Qt.AlignCenter)
+            mark.setFixedSize(28,28)
+            mark.setPixmap(icon(PATHS[page],'#5485DE').pixmap(17,17))
+            row(c,caption(name,'summaryTitle'),None,mark)
+            value=caption('0','summaryValue')
+            detail=caption('','summaryDetail')
             c.addWidget(value)
             c.addWidget(detail)
-            c.setSpacing(5)
+            for child in tile.findChildren(QLabel):
+                child.setAttribute(Qt.WA_TransparentForMouseEvents)
+            tile.setFixedHeight(c.sizeHint().height()+4)
+            tile.setAccessibleName(name)
             self.tiles.append((value,detail))
         panels=QHBoxLayout()
         panels.setSpacing(12)
@@ -170,6 +181,7 @@ class Dashboard:
         for (value,sub),(number,detail) in zip(self.tiles,values):
             value.setText(str(number))
             sub.setText(detail)
+            value.parentWidget().setAccessibleDescription(f"{number}, {detail}")
         synced=[d for d in copies if d['status']=='Synced']
         bad={d['repo'] for d in copies if d['status'] in ('Review','Offline','Error')}
         self.state.setText(f'{len(synced)} of {len(copies)} copies up to date' if copies else 'Download a repository to start syncing.')

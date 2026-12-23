@@ -22,6 +22,10 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
         db.log('Sync','example/sample1','Failed','Offline')
         db.log('Catalog','example/sample2','New','')
         w.render()
+        for (value,_),page in zip(w.overview.tiles,[1,4,5,6]):
+            w.nav.setCurrentRow(0)
+            value.parentWidget().click()
+            assert w.stack.currentIndex()==page
         assert w.overview.tiles[0][0].text()=='10'
         assert w.overview.tiles[1][0].text()=='1'
         assert sum(n for _,n in w.overview.bar.parts)==10

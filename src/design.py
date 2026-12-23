@@ -89,8 +89,13 @@ def apply(window,light):
         QPushButton#railSearch {{text-align:left;background:{card};padding:8px 10px}}
         QPushButton#railTool {{text-align:left;background:transparent;border:1px solid transparent;padding:7px 10px}}
         QPushButton#railTool:hover {{background:{selected};border-color:{line}}}
-        QFrame#metrics {{background:{alt};border-radius:{RADIUS}px}}
-        QFrame#metrics QWidget {{background:transparent}}
+        QPushButton#summaryTile {{background:{card};border:1px solid {line};border-radius:7px;padding:0}}
+        QPushButton#summaryTile:hover,QPushButton#summaryTile:focus {{border-color:{ACCENT};background:{alt}}}
+        QPushButton#summaryTile:pressed {{background:{selected}}}
+        QLabel#summaryIcon {{background:{selected};border-radius:6px}}
+        QLabel#summaryTitle {{font-size:9.5pt;font-weight:550;color:{muted}}}
+        QLabel#summaryValue {{font-size:18pt;font-weight:650;color:{ink}}}
+        QLabel#summaryDetail {{font-size:9pt;color:{muted}}}
         QAbstractSpinBox {{padding:5px 25px 5px 8px;min-height:20px}}
         QAbstractSpinBox::up-button,QAbstractSpinBox::down-button {{
           subcontrol-origin:border; width:21px; border:0; background:{alt};

@@ -1,5 +1,9 @@
 # Branchport release notes
 
+## 1.7.7 — Dashboard summaries
+
+- Open repositories, destinations, drives and backups directly from the four redesigned dashboard metrics.
+
 ## 1.7.6 — Windows appearance
 
 - Follow Windows app colors automatically by default. Select Light or Dark in Settings to override.
