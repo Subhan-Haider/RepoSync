@@ -3,7 +3,7 @@ from pathlib import Path
 import openpyxl
 from core import uid,location
 
-fields='name id url owner description path destinations branch default visibility language created updated hash last status backup count first size category tags'.split()
+fields='name id url owner description path destinations branch default visibility language created updated hash last status backup count first size category tags imported fork license favorite archived'.split()
 
 def safe(x):
     if isinstance(x,str) and x and x.lstrip().startswith(('=','+','-','@')):

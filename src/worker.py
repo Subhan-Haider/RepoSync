@@ -97,6 +97,7 @@ class Worker(QObject):
                     'Review':['status','-sb']}[extra],cwd=p)
                 if extra=='Review':
                     content+='\n'+run('diff','HEAD','--stat',cwd=p)+'\n'+run('log','--left-right','--oneline','-80','HEAD...@{u}',cwd=p)
+                    content+='\n'+run('diff','--stat','HEAD','@{u}',cwd=p)
             self.message.emit(extra,content or 'No entries')
         else:
             d=db.get('dest',i)
