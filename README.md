@@ -1,5 +1,28 @@
 # Branchport 1.8.5
 
+Branchport is a Windows desktop app for exploring GitHub, keeping local copies in sync and backing up Git repositories across folders and removable drives.
+
+[Download the latest Windows installer](https://github.com/Subhan-Haider/Branchport/releases/latest) · [Release notes](CHANGELOG.md) · [Software updates](#software-updates)
+
+## Screenshots
+
+The dashboard shows repository counts, sync status, storage and recent activity. These screenshots use a separate library of public GitHub projects.
+
+![Branchport dashboard showing 25 public repositories and a breakdown by programming language](docs/screenshots/dashboard.png)
+
+| Repository library | Explore GitHub in dark mode |
+| --- | --- |
+| [![Repository list with language, branch and size columns](docs/screenshots/repositories.png)](docs/screenshots/repositories.png) | [![Public Git projects filtered by topic and sorted by stars](docs/screenshots/explore.png)](docs/screenshots/explore.png) |
+
+<details>
+<summary>Software Updates settings</summary>
+
+Choose a release channel, set the check interval and decide when downloaded updates should install.
+
+![Software Updates dialog showing stable channel and six-hour check interval](docs/screenshots/updates.png)
+
+</details>
+
 ## Desktop navigation
 
 Use Ctrl+K to search pages and repositories, Ctrl+B to toggle navigation, Ctrl+Shift+N for notifications and Ctrl+Shift+P for publishing. Double-click a repository for details. Notification settings are in Settings. Windows toast actions work while Branchport is running. See [the design review](docs/design-review.md) for research and limitations.
