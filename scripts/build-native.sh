@@ -6,9 +6,9 @@ case "$(uname -s)-$(uname -m)" in
   Darwin-arm64)
     mkdir -p build/RepoSync.iconset
     for n in 16 32 128 256 512; do
-      sips -z "$n" "$n" assets/RepoSync-Logo.png --out "build/RepoSync.iconset/icon_${n}x${n}.png"
+      sips -z "$n" "$n" assets/Branchport-Logo.png --out "build/RepoSync.iconset/icon_${n}x${n}.png"
       if ((n < 512)); then
-        sips -z "$((2*n))" "$((2*n))" assets/RepoSync-Logo.png --out "build/RepoSync.iconset/icon_${n}x${n}@2x.png"
+        sips -z "$((2*n))" "$((2*n))" assets/Branchport-Logo.png --out "build/RepoSync.iconset/icon_${n}x${n}@2x.png"
       fi
     done
     iconutil -c icns build/RepoSync.iconset -o build/RepoSync.icns

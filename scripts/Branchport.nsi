@@ -29,8 +29,8 @@ BrandingText "RepoSync   /   ${VERSION}"
 SetCompressor zlib
 ShowInstDetails show
 SetFont "Segoe UI" 9
-!define MUI_ICON "..\assets\RepoSync.ico"
-!define MUI_UNICON "..\assets\RepoSync.ico"
+!define MUI_ICON "..\assets\Branchport.ico"
+!define MUI_UNICON "..\assets\Branchport.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "..\build\welcome.bmp"
 !define MUI_HEADERIMAGE
 !define MUI_HEADERIMAGE_RIGHT

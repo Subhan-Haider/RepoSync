@@ -3,7 +3,7 @@ import struct
 import sys
 import pefile
 
-icon = Path('assets/RepoSync.ico').read_bytes()
+icon = Path('assets/Branchport.ico').read_bytes()
 count = struct.unpack_from('<H', icon, 4)[0]
 frames = set()
 for i in range(count):

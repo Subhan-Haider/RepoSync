@@ -1,5 +1,9 @@
 # RepoSync release notes
 
+## 1.10.3 - Desktop packaging fixes
+
+- Restore the Windows installer and macOS app builds using the bundled icons.
+
 ## 1.10.1 - Windows setup wizard release
 
 - Replace the old setup confirmation with the Windows installation wizard.

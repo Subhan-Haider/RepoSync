@@ -152,7 +152,7 @@ python src/app.py --smoke
 
 Optional network check: run `python tests/public_live.py` to search for and clone the public octocat/Hello-World example in a temporary folder. No pushes are attempted.
 
-Each build stages the desktop app in a fresh versioned directory under dist and replaces the installer at dist\RepoSync-Setup.exe. Source modules are under src. app.py contains Qt views and actions, worker.py the queue and schedules, github.py the account catalog, sync.py Git safeguards, core.py storage and Windows helpers, backup.py bundle operations and reports.py import/export. scripts\Setup.cs contains the installer. The build uses PyInstaller in directory mode and packages it with the NSIS wizard in scripts/RepoSync.nsi.
+Each build stages the desktop app in a fresh versioned directory under dist and replaces the installer at dist\RepoSync-Setup.exe. Source modules are under src. app.py contains Qt views and actions, worker.py the queue and schedules, github.py the account catalog, sync.py Git safeguards, core.py storage and Windows helpers, backup.py bundle operations and reports.py import/export. scripts\Setup.cs contains the installer. The build uses PyInstaller in directory mode and packages it with the NSIS wizard in scripts/Branchport.nsi.
 
 ## Publishing a desktop release
 

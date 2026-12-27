@@ -20,7 +20,7 @@ $remove | Set-Content build/remove-files.nsh -Encoding utf8
 & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:x64 /out:build\Bridge.exe build\Setup.cs scripts\Upgrade.cs
 if ($LASTEXITCODE) { throw 'Setup helper compilation failed' }
 Add-Type -AssemblyName System.Drawing
-$image=[Drawing.Image]::FromFile("$PWD\assets\RepoSync-Logo.png")
+$image=[Drawing.Image]::FromFile("$PWD\assets\Branchport-Logo.png")
 foreach($type in 'header','welcome'){
     $wide=$type -eq 'header'
     if($wide){$w=150;$h=57;$size=38;$x=95;$y=10}else{$w=164;$h=314;$size=78;$x=43;$y=78}
@@ -37,12 +37,12 @@ foreach($type in 'header','welcome'){
 $image.Dispose()
 $nsis=@("$env:ProgramFiles\NSIS\makensis.exe",[IO.Path]::Combine([Environment]::GetFolderPath('ProgramFilesX86'),'NSIS','makensis.exe'),"$env:LOCALAPPDATA\electron-builder\Cache\nsis\nsis-3.0.4.1\makensis.exe") | Where-Object {Test-Path $_} | Select-Object -First 1
 if(!$nsis){throw 'Install NSIS 3 with Modern UI 2 to build the Windows wizard.'}
-$source = 'scripts\RepoSync.nsi'
+$source = 'scripts\Branchport.nsi'
 if ($TestInstall) {
     $id = [guid]::NewGuid().ToString('N')
     $source = 'build\test.nsi'
     $key = "Software\RepoSyncTests\$id"
-    $script = (Get-Content scripts/RepoSync.nsi -Raw).Replace('Software\Microsoft\Windows\CurrentVersion\Uninstall\RepoSync',$key)
+    $script = (Get-Content scripts/Branchport.nsi -Raw).Replace('Software\Microsoft\Windows\CurrentVersion\Uninstall\RepoSync',$key)
     $script = $script.Replace('..\dist\RepoSync-Setup.exe','..\build\test-setup.exe')
     $script = $script.Replace(' IfSilent 0 +3', " StrCpy $"+'Desk 0'+"`n StrCpy $"+'Menu 0'+"`n StrCpy $"+'Keep 1'+"`n Return`n IfSilent 0 +3")
     $script = $script.Replace('$DESKTOP\RepoSync.lnk','$INSTDIR\test-desk.lnk').Replace('$SMPROGRAMS\RepoSync.lnk','$INSTDIR\test-menu.lnk')
