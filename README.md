@@ -174,7 +174,7 @@ git push origin $tag
 
 The automated installer below is for Windows.
 
-Builds before 1.8 require a one-time manual upgrade. Exit from the tray first. Keep portable installs in their existing folder with Data intact and use --portable. Under Settings → Software Updates, checks and full downloads default on, installation defaults to manual. Select automatic installation for tray idle or exit. Exit installation restarts the app. Remind Me Later defers automatic installation for a day. Stable excludes prereleases. Beta also accepts newer stable releases. Checks require a connected GitHub account with Contents read access to the private RepoSync repository. Renew expired access in Settings.
+Builds before 1.8 require a one-time manual upgrade. Exit from the tray first. Keep portable installs in their existing folder with Data intact and use --portable. Under Settings → Software Updates, checks and full downloads default on, installation defaults to manual. Select automatic installation for tray idle or exit. Exit installation restarts the app. Remind Me Later defers automatic installation for a day. Stable excludes prereleases. Beta also accepts newer stable releases. Software updates use public GitHub releases and require no sign-in.
 
 The Windows x64 PyInstaller package uses full HTTPS downloads. It has no blockmap support. The app authenticates a signed manifest and installer and checks SHA-256 before launch. Failed transfers restart from byte zero with backoff. Update history is in SQLite. Settings use a separate record in the existing items table with no destructive schema migration. Back up Data before upgrading.
 

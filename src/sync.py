@@ -16,7 +16,7 @@ def target(r,base):
 
 def owned(d):
     p=resolve(d)
-    marker=check(p/'.git'/'RepoSync-id')
+    marker=copy_marker(p)
     if not marker.is_file() or marker.read_text()!=d['id']:
         raise Conflict('Unrecognized folder. Choose a new destination.')
     return p

@@ -65,7 +65,8 @@ def location(path):
 
 def check(p):
     for part in [p,*p.parents]:
-        if part.is_symlink() or part.is_junction():
+        if part.is_symlink() or (part.is_junction() if hasattr(part,'is_junction') else
+                os.name=='nt' and part.exists() and part.lstat().st_file_attributes & 0x400):
             raise ValueError('Linked paths are unsupported')
     return p
 
@@ -82,6 +83,10 @@ def resolve(d):
             raise OSError('Destination volume changed')
         return check(p)
     return check(Path(drive)/p.relative_to(p.anchor))
+
+def copy_marker(p):
+    current=check(p/'.git'/'RepoSync-id')
+    return current if current.exists() else check(p/'.git'/'branchport-id')
 
 def run(*args,cwd=None,stdin=None,timeout=1800,anonymous=False,github_token=None):
     env={k:v for k,v in system_env().items() if not k.startswith(('GIT_','GCM_'))}
@@ -107,7 +112,7 @@ def run(*args,cwd=None,stdin=None,timeout=1800,anonymous=False,github_token=None
         options=['-c','http.followRedirects=false','-c','protocol.allow=never','-c','protocol.https.allow=always']
         if os.name=='nt':
             options.extend(['-c','http.sslBackend=schannel'])
-    if os.name=='nt' and cwd and (Path(cwd)/'.git'/'RepoSync-id').is_file():
+    if os.name=='nt' and cwd and copy_marker(Path(cwd)).is_file():
         options.extend(['-c','safe.directory='+Path(cwd).resolve().as_posix()])
     network=any(arg in ('clone','fetch','push') for arg in args)
     with throttle(env,network) as proxy:

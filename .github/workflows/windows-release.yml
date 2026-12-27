@@ -102,7 +102,8 @@ jobs:
           path: dist
       - name: Sign and verify updater artifacts
         env:
-          RepoSync_SIGNING_KEY: ${{ secrets.RepoSync_SIGNING_KEY }}
+          REPOSYNC_SIGNING_KEY: ${{ secrets.REPOSYNC_SIGNING_KEY }}
+          BRANCHPORT_SIGNING_KEY: ${{ secrets.BRANCHPORT_SIGNING_KEY }}
         run: python scripts/sign_release.py
       - name: Publish verified release
         env:

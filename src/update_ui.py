@@ -69,7 +69,7 @@ class Manager(QObject):
         cfg=self.cfg.copy()
         def run():
             try:
-                feed=updates.connected_feed(self.db)
+                feed=updates.Feed(self.db)
                 m=feed.latest(cfg.get('beta',False))
                 package=None
                 if m and (download or cfg.get('download',True) or cfg.get('auto')):

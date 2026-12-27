@@ -7,9 +7,29 @@ sys.path.insert(0,'src')
 from release_key import PUBLIC_KEY
 
 root=Path('dist')
-key=SigningKey(base64.b64decode(os.environ.pop('RepoSync_SIGNING_KEY'),validate=True))
-if bytes(key.verify_key)!=base64.b64decode(PUBLIC_KEY):
-    raise SystemExit('Release key mismatch')
+def release_key():
+    expected=base64.b64decode(PUBLIC_KEY,validate=True)
+    errors=[]
+    for name in ('REPOSYNC_SIGNING_KEY','BRANCHPORT_SIGNING_KEY'):
+        value=os.environ.pop(name,'').strip()
+        if not value:
+            errors.append(name+' is missing')
+            continue
+        try:
+            seed=base64.b64decode(value,validate=True)
+        except ValueError:
+            errors.append(name+' is not valid base64')
+            continue
+        if len(seed)!=32:
+            errors.append(name+' must encode a 32-byte Ed25519 seed')
+            continue
+        candidate=SigningKey(seed)
+        if bytes(candidate.verify_key)==expected:
+            return candidate
+        errors.append(name+' does not match the embedded release public key')
+    raise SystemExit('Cannot sign release. '+'. '.join(errors))
+
+key=release_key()
 version=str(Version.parse(Path('VERSION').read_text().strip()))
 notes=Path('CHANGELOG.md').read_text(encoding='utf8').split('## '+version+' ',1)[1].split('\n## ',1)[0].strip()
 (root/'notes.md').write_text(notes,encoding='utf8')

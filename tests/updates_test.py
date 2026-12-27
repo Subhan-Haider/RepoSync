@@ -10,11 +10,26 @@ from PySide6.QtWidgets import QApplication,QWidget
 from PySide6.QtCore import QTimer
 
 class Tests(unittest.TestCase):
+    def test_signed_out_rate_limit(self):
+        with tempfile.TemporaryDirectory() as d,patch('urllib.request.build_opener') as opener:
+            db=core.Store(d)
+            try:
+                feed=updates.Feed(db)
+                request=opener.return_value.open
+                request.side_effect=updates.urllib.error.HTTPError(updates.BASE,429,'Limited',{},None)
+                for _ in range(2):
+                    with self.assertRaisesRegex(RuntimeError,'Try again later'):
+                        feed.get('')
+                request.assert_called_once()
+                self.assertFalse(request.call_args.args[0].has_header('Authorization'))
+            finally:
+                db.db.close()
+
     @unittest.skipUnless(sys.platform=='win32','Windows updater')
     @patch.object(updates.github,'VERSION','1.0.0')
     def test_legacy_installer(self):
         import io
-        feed=updates.Feed(None,None,'public')
+        feed=updates.Feed(None)
         asset=dict(name='Branchport-Setup.exe',id=1,state='uploaded')
         rows=[dict(tag_name='v1.10.1',draft=False,prerelease=False,assets=[asset])]
         with patch.object(feed,'get',return_value=io.StringIO(json.dumps(rows))):
@@ -33,7 +48,8 @@ class Tests(unittest.TestCase):
                 self.assertEqual(updates.github.check_accounts(db,repo),[])
                 db.save('account',dict(id='other',device=True,expires=0))
                 self.assertEqual(updates.github.check_accounts(db,repo),['other'])
-                feed=updates.connected_feed(db)
+                feed=updates.Feed(db)
+                feed.get('?per_page=100&page=1')
                 feed.get('/assets/1',True)
                 self.assertEqual(opener.return_value.open.call_count,2)
                 for call in opener.return_value.open.call_args_list:

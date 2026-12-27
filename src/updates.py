@@ -42,20 +42,23 @@ def releases(rows,beta):
     return sorted(found,key=lambda x:x[0],reverse=True)
 
 class Feed:
-    def __init__(self,db,token,account):
-        self.db,self.token,self.account=db,token,account
+    def __init__(self,db):
+        self.db=db
         self.opener=urllib.request.build_opener(github.NoRedirect)
 
     def get(self,suffix,binary=False):
         headers={'User-Agent':'RepoSync','Accept':'application/octet-stream' if binary else 'application/vnd.github+json'}
-        if self.token:
-            headers['Authorization']='Bearer '+self.token
+        if self.db.get('rate','updates-public',{}).get('until',0)>time.time():
+            raise RuntimeError('GitHub update request limit reached. Try again later.')
         try:
             return self.opener.open(urllib.request.Request(BASE+suffix,headers=headers),timeout=35)
         except urllib.error.HTTPError as e:
             if e.code in (403,429):
                 until=max(time.time()+int(e.headers.get('Retry-After',60)),int(e.headers.get('X-RateLimit-Reset',0)))
-                self.db.save('rate',dict(id=self.account,until=until))
+                self.db.save('rate',dict(id='updates-public',until=until))
+                raise RuntimeError('GitHub temporarily blocked public updates. Try again later.') from None
+            if e.code in (401,404):
+                raise RuntimeError('Public update files are unavailable. Try again later.') from None
             if not binary or e.code!=302:
                 raise
             url=e.headers['Location']
@@ -127,36 +130,3 @@ class Feed:
         check_file(part,m,sig)
         part.replace(dest)
         return dest,sig
-
-def connected_feed(db):
-    public=Feed(db,None,'updates-public')
-    if db.get('rate',public.account,{}).get('until',0)<=time.time():
-        try:
-            with public.get('?per_page=1') as f:
-                f.read()
-            return public
-        except urllib.error.HTTPError as e:
-            if e.code not in (401,403,404,429):
-                raise
-    allowed=[a for r in db.rows('repo') if r['name'].casefold()==REPO.casefold() for a in r['accounts']]
-    for account in sorted(db.rows('account'),key=lambda a:a['id'] not in allowed):
-        if db.get('rate',account['id'],{}).get('until',0)>time.time():
-            continue
-        try:
-            if account.get('device'):
-                token=github.access(account)
-            else:
-                login=account['id']
-                if not github.re.fullmatch('[a-zA-Z0-9-]+',login):
-                    continue
-                cred=github.run('credential','fill',stdin=f'protocol=https\nhost=github.com\nusername={login}\n\n')
-                token=dict(s.split('=',1) for s in cred.splitlines() if '=' in s).get('password')
-                if not token:
-                    continue
-            feed=Feed(db,token,account['id'])
-            with feed.get('?per_page=1') as f:
-                f.read()
-            return feed
-        except (RuntimeError,urllib.error.HTTPError):
-            continue
-    raise RuntimeError('Connect GitHub with read access to RepoSync. Check account expiry and API limits.')
