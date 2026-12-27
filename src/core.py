@@ -99,12 +99,6 @@ def run(*args,cwd=None,stdin=None,timeout=1800,anonymous=False,github_token=None
     if hasattr(os,'add_dll_directory') and getattr(__import__('sys'),'frozen',False):
         ctypes.windll.kernel32.SetDllDirectoryW(None)
     options=['-c','credential.helper=manager']
-    # Git refuses to operate on repositories whose filesystem ownership is
-    # different from the current user.  RepoSync already controls the working
-    # directory for every Git operation, so allow only that directory for this
-    # process instead of weakening the user's global Git configuration.
-    if cwd is not None:
-        options.extend(['-c', 'safe.directory=' + str(Path(cwd).resolve())])
     if os.name!='nt':
         options=[]
         env.pop('GCM_CREDENTIAL_STORE',None)
@@ -113,6 +107,8 @@ def run(*args,cwd=None,stdin=None,timeout=1800,anonymous=False,github_token=None
         options=['-c','http.followRedirects=false','-c','protocol.allow=never','-c','protocol.https.allow=always']
         if os.name=='nt':
             options.extend(['-c','http.sslBackend=schannel'])
+    if os.name=='nt' and cwd and (Path(cwd)/'.git'/'RepoSync-id').is_file():
+        options.extend(['-c','safe.directory='+Path(cwd).resolve().as_posix()])
     network=any(arg in ('clone','fetch','push') for arg in args)
     with throttle(env,network) as proxy:
         with subprocess.Popen([exe,'-c','core.hooksPath='+os.devnull,'-c','credential.helper=',

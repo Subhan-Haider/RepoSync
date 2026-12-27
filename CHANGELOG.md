@@ -1,5 +1,11 @@
 # RepoSync release notes
 
+## 1.10.4 - Update checks after sign-in expires
+
+- Check public software releases and public repository updates without signing in again.
+- Prompt for renewed access when checking private repositories.
+- Skip incompatible Branchport installers and retain signed update verification.
+
 ## 1.10.3 - Desktop packaging fixes
 
 - Restore the Windows installer and macOS app builds using the bundled icons.

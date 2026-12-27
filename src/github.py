@@ -6,8 +6,14 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args):
         return None
 
+def expired(profile):
+    return bool(profile.get('expires') and time.time()>=profile['expires'])
+
+def check_accounts(db,repo):
+    return [a for a in repo['accounts'] if (p:=db.get('account',a)) and not expired(p)]
+
 def access(profile):
-    if profile.get('expires') and time.time()>=profile['expires']:
+    if expired(profile):
         raise RuntimeError('GitHub access expired. Select Connect GitHub to renew.')
     return vault.read(profile['id'])
 

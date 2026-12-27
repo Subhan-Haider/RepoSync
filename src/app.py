@@ -844,7 +844,18 @@ class Window(QMainWindow,Explorer,DesktopUI):
         if not self.db.rows('dest'):self.nav.setCurrentRow(1)
         self.tasks(self.dest,'Sync',True)
     def tasks(self,g,k,all_rows=False):
-        for i in ([d['id'] for d in self.db.rows('dest')] if all_rows else self.selected(g,True)):
+        ids=[d['id'] for d in self.db.rows('dest')] if all_rows else self.selected(g,True)
+        if k=='Check':
+            blocked={}
+            for i in ids:
+                repo=self.db.get('repo',self.db.get('dest',i)['repo'])
+                if repo.get('visibility')!='public' and not github.check_accounts(self.db,repo):
+                    blocked[i]=repo
+            if blocked:
+                if self.ask(f'{len(blocked)} private or internal copies need GitHub access. Connect GitHub now?'):
+                    self.connect_account()
+                ids=[i for i in ids if i not in blocked or github.check_accounts(self.db,blocked[i])]
+        for i in ids:
             if k=='Sync':
                 d=self.db.get('dest',i)
                 if d and d['status']!='Running':

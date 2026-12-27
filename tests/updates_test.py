@@ -10,6 +10,37 @@ from PySide6.QtWidgets import QApplication,QWidget
 from PySide6.QtCore import QTimer
 
 class Tests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform=='win32','Windows updater')
+    @patch.object(updates.github,'VERSION','1.0.0')
+    def test_legacy_installer(self):
+        import io
+        feed=updates.Feed(None,None,'public')
+        asset=dict(name='Branchport-Setup.exe',id=1,state='uploaded')
+        rows=[dict(tag_name='v1.10.1',draft=False,prerelease=False,assets=[asset])]
+        with patch.object(feed,'get',return_value=io.StringIO(json.dumps(rows))):
+            self.assertIsNone(feed.latest(False))
+        asset['name']=updates.FILE
+        with patch.object(feed,'get',return_value=io.StringIO(json.dumps(rows))):
+            with self.assertRaisesRegex(ValueError,'missing signed'):
+                feed.latest(False)
+
+    def test_expired_account(self):
+        with tempfile.TemporaryDirectory() as d,patch('urllib.request.build_opener') as opener:
+            db=core.Store(d)
+            try:
+                db.save('account',dict(id='old',device=True,expires=1))
+                repo=dict(accounts=['old','other'])
+                self.assertEqual(updates.github.check_accounts(db,repo),[])
+                db.save('account',dict(id='other',device=True,expires=0))
+                self.assertEqual(updates.github.check_accounts(db,repo),['other'])
+                feed=updates.connected_feed(db)
+                feed.get('/assets/1',True)
+                self.assertEqual(opener.return_value.open.call_count,2)
+                for call in opener.return_value.open.call_args_list:
+                    self.assertFalse(call.args[0].has_header('Authorization'))
+            finally:
+                db.db.close()
+
     @patch.object(updates.github,'VERSION','1.0.0')
     def test_channels(self):
         rows=[dict(tag_name='v'+v,draft=False,prerelease=False)

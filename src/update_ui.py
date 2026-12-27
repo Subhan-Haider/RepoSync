@@ -54,7 +54,7 @@ class Manager(QObject):
             else:
                 self.status='Waiting for active tasks to finish. Resume any paused queue.'
             return
-        if not hold and self.cfg.get('check',True) and time.time()>=self.next and self.db.rows('account'):
+        if not hold and self.cfg.get('check',True) and time.time()>=self.next:
             self.check()
 
     def check(self,download=False,now=False):

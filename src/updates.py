@@ -47,8 +47,9 @@ class Feed:
         self.opener=urllib.request.build_opener(github.NoRedirect)
 
     def get(self,suffix,binary=False):
-        headers={'User-Agent':'RepoSync','Accept':'application/octet-stream' if binary else 'application/vnd.github+json',
-                 'Authorization':'Bearer '+self.token}
+        headers={'User-Agent':'RepoSync','Accept':'application/octet-stream' if binary else 'application/vnd.github+json'}
+        if self.token:
+            headers['Authorization']='Bearer '+self.token
         try:
             return self.opener.open(urllib.request.Request(BASE+suffix,headers=headers),timeout=35)
         except urllib.error.HTTPError as e:
@@ -85,6 +86,9 @@ class Feed:
                 break
         for v,r in releases(rows,beta):
             self.assets={a['name']:a['id'] for a in r['assets'] if a['state']=='uploaded'}
+            # Older Branchport installers target a different installation.
+            if FILE not in self.assets and 'Branchport-Setup.exe' in self.assets:
+                continue
             if not {'update.json','update.json.sig',FILE,FILE+'.sig'}<=self.assets.keys():
                 raise ValueError('Release is missing signed update files. Will retry.')
             raw=self.small('update.json')
@@ -125,6 +129,15 @@ class Feed:
         return dest,sig
 
 def connected_feed(db):
+    public=Feed(db,None,'updates-public')
+    if db.get('rate',public.account,{}).get('until',0)<=time.time():
+        try:
+            with public.get('?per_page=1') as f:
+                f.read()
+            return public
+        except urllib.error.HTTPError as e:
+            if e.code not in (401,403,404,429):
+                raise
     allowed=[a for r in db.rows('repo') if r['name'].casefold()==REPO.casefold() for a in r['accounts']]
     for account in sorted(db.rows('account'),key=lambda a:a['id'] not in allowed):
         if db.get('rate',account['id'],{}).get('until',0)>time.time():

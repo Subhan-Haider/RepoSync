@@ -204,7 +204,12 @@ class Worker(QObject):
                 d.update(status='Running',error='',requested=bool(extra) or d.get('requested',False))
                 db.save('dest',d)
                 try:
-                    accounts=[a for a in r['accounts'] if db.get('account',a)]
+                    if k=='Check':
+                        accounts=github.check_accounts(db,r)
+                        if not accounts and r.get('visibility')=='public':
+                            r=dict(r,imported=True)
+                    else:
+                        accounts=[a for a in r['accounts'] if db.get('account',a)]
                     if managed and not accounts:
                         raise RuntimeError('Waiting for a connected GitHub account')
                     account=accounts[d.get('attempts',0)%len(accounts)] if accounts else None
