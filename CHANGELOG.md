@@ -1,5 +1,11 @@
 # RepoSync release notes
 
+## 1.10.5 - Signed updates without sign-in
+
+- Check for and download public software updates without connecting a GitHub account.
+- Recognize older Branchport copies on Windows drives that do not record file ownership.
+- Restore release signing compatibility with the original Branchport signing key.
+
 ## 1.10.4 - Update checks after sign-in expires
 
 - Check public software releases and public repository updates without signing in again.
