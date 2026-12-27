@@ -98,11 +98,13 @@ def apply(window,light):
         QLabel#summaryDetail {{font-size:9pt;color:{muted}}}
         QAbstractSpinBox {{padding:5px 25px 5px 8px;min-height:20px}}
         QAbstractSpinBox::up-button,QAbstractSpinBox::down-button {{
-          subcontrol-origin:border; width:21px; border:0; background:{alt};
+          subcontrol-origin:border; width:22px; height:13px; margin:2px 2px 0 0;
+          border:0; border-radius:4px; background:transparent;
         }}
-        QAbstractSpinBox::up-button {{subcontrol-position:top right;border-top-right-radius:5px}}
-        QAbstractSpinBox::down-button {{subcontrol-position:bottom right;border-bottom-right-radius:5px}}
+        QAbstractSpinBox::up-button {{subcontrol-position:top right}}
+        QAbstractSpinBox::down-button {{subcontrol-position:bottom right;margin:0 2px 2px 0}}
         QAbstractSpinBox::up-button:hover,QAbstractSpinBox::down-button:hover {{background:{selected}}}
+        QAbstractSpinBox::up-button:pressed,QAbstractSpinBox::down-button:pressed {{background:{ACCENT}}}
         QAbstractSpinBox::up-arrow {{image:url("{icons}/up-{mode}.svg");width:14px;height:14px}}
         QAbstractSpinBox::down-arrow {{image:url("{icons}/down-{mode}.svg");width:14px;height:14px}}
         QTimeEdit {{min-height:20px}}
