@@ -1,10 +1,15 @@
 from core import *
+from pathlib import PureWindowsPath
 
 class Conflict(Exception):
     pass
 
 def validate_name(name):
-    if not re.fullmatch(r'[\w.-]+/[\w.-]+',name) or any((os.name=='nt' and os.path.isreserved(s)) or s.endswith('.') or s.casefold()=='.git' for s in name.split('/')):
+    def reserved(s):
+        if hasattr(os.path,'isreserved'):
+            return os.path.isreserved(s)
+        return PureWindowsPath(s).is_reserved()
+    if not re.fullmatch(r'[\w.-]+/[\w.-]+',name) or any((os.name=='nt' and reserved(s)) or s.endswith('.') or s.casefold()=='.git' for s in name.split('/')):
         raise ValueError('Invalid repository path')
 
 def target(r,base):
@@ -33,6 +38,9 @@ def synchronize(d,r,account,remote=None,push=False,switch='',check_only=False,to
     if not p.exists():
         if d.get('first'):
             raise Conflict('Previously downloaded folder missing. Review before replacing.')
+        if check_only:
+            d.update(status='Pending',behind=0)
+            return
         p.parent.mkdir(parents=True,exist_ok=True)
         temp=p.with_name('.RepoSync-'+uid())
         git('clone','--origin','origin','--',url,str(temp),cwd=p.parent)
@@ -45,14 +53,22 @@ def synchronize(d,r,account,remote=None,push=False,switch='',check_only=False,to
     if not d.get('first'):
         d['first']=now()
     d['path']=str(p)
-    branch=d['branch']=git('branch','--show-current')
+    branch=git('branch','--show-current')
     if git('status','--porcelain','--untracked-files=normal'):
         if git('ls-files','--unmerged'):
             raise Conflict('Unresolved merge conflict. Review the affected files before syncing.')
         raise Conflict('Local edits. Commit or move them before retrying.')
     if any((p/'.git'/flag).exists() for flag in ['MERGE_HEAD','REBASE_HEAD','rebase-merge','rebase-apply','CHERRY_PICK_HEAD','REVERT_HEAD','BISECT_LOG']):
         raise Conflict('Finish the active Git operation first.')
-    expected=d.get('tracked') or r['default']
+    expected=d.get('tracked')
+    if not expected:
+        original=git('for-each-ref','--format=%(symref)','refs/remotes/origin/HEAD')
+        expected=original.removeprefix('refs/remotes/origin/')
+        if not expected and d.get('last'):
+            expected=d.get('branch')
+        expected=expected or r['default']
+        d['tracked']=expected
+    d['branch']=branch
     if branch!=expected and not switch:
         raise Conflict('Expected branch '+expected+'. Review your checkout.')
     origin=git('remote','get-url','origin')
@@ -79,6 +95,9 @@ def synchronize(d,r,account,remote=None,push=False,switch='',check_only=False,to
     if not git('branch','--list'):
         if not git('branch','-r'):
             d.update(status='Empty',last=now())
+            return
+        if check_only:
+            d.update(status='Update available',behind=int(git('rev-list','--count',ref)))
             return
         git('checkout','--no-overwrite-ignore','-b',branch,ref)
     ahead,behind=map(int,git('rev-list','--left-right','--count','HEAD...'+ref).split())

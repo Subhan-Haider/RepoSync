@@ -137,6 +137,9 @@ class DesktopUI:
             return
         self.inbox.mark(n['id'])
         self.update_bell()
+        if action=='release':
+            webbrowser.open('https://github.com/Subhan-Haider/RepoSync/releases')
+            return
         if n['event'] in ('version','installed'):
             self.updates.show()
             return
@@ -160,9 +163,6 @@ class DesktopUI:
             control(row,'Go to page',lambda:(dlg.accept(),self.notice_action(n,'open')),True)
             self.reveal()
             dlg.exec()
-            return
-        if action=='release':
-            webbrowser.open('https://github.com/Subhan-Haider/RepoSync/releases')
             return
         if action=='folder' and d:
             open_folder(owned(d))

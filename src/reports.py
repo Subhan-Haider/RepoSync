@@ -6,8 +6,14 @@ from core import uid,location
 fields='name id url owner description path destinations branch default visibility language created updated hash last status backup count first size category tags imported fork license favorite archived'.split()
 
 def safe(x):
-    if isinstance(x,str) and x and x.lstrip().startswith(('=','+','-','@')):
+    if isinstance(x,str) and (x.startswith("'") or x.lstrip().startswith(('=','+','-','@'))):
         return "'"+x
+    return x
+
+def unescape(x):
+    # RepoSync exports prefix formula-like text and literal leading apostrophes.
+    if x.startswith("'") and safe(x[1:])==x:
+        return x[1:]
     return x
 
 def export(db,root):
@@ -70,7 +76,10 @@ def merge(db,path):
         r=db.get('repo',int(row['id']))
         if not r:
             continue
-        r.update({k:str(row.get(k) or '') for k in ['category','tags']})
+        metadata={k:str(row.get(k) or '') for k in ('category','tags')}
+        if list(row)==fields:
+            metadata={k:unescape(value) for k,value in metadata.items()}
+        r.update(metadata)
         db.save('repo',r)
         p=Path(row.get('path') or '.')
         if p.is_absolute() and str(p).lower() not in known and not p.exists():

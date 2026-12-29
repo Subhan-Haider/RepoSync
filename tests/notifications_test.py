@@ -38,6 +38,12 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     db.save('config',dict(id=1,paused=True,notify=False))
     w=Window(db)
     try:
+        version=w.inbox.post('version','RepoSync update')
+        with patch('desktop_ui.webbrowser.open') as browser,patch.object(w.updates,'show') as settings:
+            w.notice_action(version,'release')
+            browser.assert_called_once_with('https://github.com/Subhan-Haider/RepoSync/releases')
+            settings.assert_not_called()
+        w.inbox.delete(version['id'])
         folders=[Path(tmp).resolve()/str(i)/'Reports' for i in range(3)]
         for folder in folders:
             w.worker.execute('Export',str(folder),'')

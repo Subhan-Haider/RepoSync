@@ -1,5 +1,15 @@
 # RepoSync release notes
 
+## 1.10.6 - Backup recovery and synchronization fixes
+
+- Preserve Git references during bundle restore, including remote-only branches.
+- Keep the newest backup when timestamps tie and continue retention when an older bundle is missing.
+- Skip expired GitHub accounts and preserve manual sync requests queued during scheduled work.
+- Respect update approval when enabling scheduled sync, and check for updates without cloning pending copies.
+- Keep existing copies on their tracked branch when the remote default changes.
+- Apply manifest recovery atomically and preserve categories and tags in inventory round trips.
+- Open GitHub from the View Release notification action.
+
 ## 1.10.5 - Signed updates without sign-in
 
 - Check for and download public software updates without connecting a GitHub account.

@@ -19,9 +19,12 @@ class Store:
         create table if not exists items(kind text,id text,data text, primary key(kind,id));
         create table if not exists events(time text,kind text,name text,status text,detail text);
         """)
-    def rows(self,k):
+    def rows(self,k,newest_first=False):
         with self.lock:
-            return [json.loads(x[0]) for x in self.db.execute('select data from items where kind=?',(k,))]
+            query='select data from items where kind=?'
+            if newest_first:
+                query+=' order by rowid desc'
+            return [json.loads(x[0]) for x in self.db.execute(query,(k,))]
     def get(self,k,i,default=None):
         with self.lock:
             row=self.db.execute('select data from items where kind=? and id=?',(k,str(i))).fetchone()
@@ -29,6 +32,10 @@ class Store:
     def save(self,k,item):
         with self.lock,self.db:
             self.db.execute('replace into items values(?,?,?)',(k,str(item['id']),json.dumps(item)))
+    def insert_missing(self,entries):
+        with self.lock,self.db:
+            self.db.executemany('insert into items values(?,?,?) on conflict(kind,id) do nothing',
+                                ((k,str(item['id']),json.dumps(item)) for k,item in entries))
     def remove(self,k,i):
         with self.lock,self.db:
             self.db.execute('delete from items where kind=? and id=?',(k,str(i)))

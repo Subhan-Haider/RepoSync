@@ -1,5 +1,5 @@
 """Exercise all workspace views and filters without network or real account data."""
-import sys,tempfile
+import json,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
 from app import QApplication,Window,Store,QFontDatabase
@@ -60,6 +60,33 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
                 w.system_theme_changed()
                 app.processEvents()
                 assert not w.cfg['dark']
+        db.save('account',dict(id='example',last=''))
+        w.interval.setValue(60)
+        w.flags['notify_only'].setChecked(True)
+        with patch.object(w.worker,'add') as enqueue,patch.object(w.worker.wake,'set') as wake:
+            w.save()
+            enqueue.assert_not_called()
+            wake.assert_called_once()
+        assert db.get('config',1)['notify_only']
+
+        manifest=Path(tmp)/'recover.json'
+        existing=db.get('repo',1)
+        recovered=dict(existing,id=101,name='example/recovered')
+        data=dict(repo=[dict(existing,name='example/replacement'),recovered,dict(id=102,name='invalid')],
+                  dest=[],base=[],backup=[])
+        manifest.write_text(json.dumps(data),encoding='utf8')
+        with patch('app.QFileDialog.getOpenFileName',return_value=(str(manifest),'')),patch.object(w,'ask',return_value=True):
+            try:
+                w.recover()
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('Invalid manifest accepted')
+            assert db.get('repo',101) is None
+            data['repo'].pop()
+            manifest.write_text(json.dumps(data),encoding='utf8')
+            w.recover()
+        assert db.get('repo',101)==recovered and db.get('repo',1)==existing
         print('PASS ten pages, light/dark, two sizes, dashboard values and filters')
     finally:
         w.worker.stop=True

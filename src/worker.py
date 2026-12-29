@@ -39,6 +39,11 @@ class Worker(QObject):
     def add(self,k,i='',extra=''):
         job=(k,i,extra)
         with self.queue_lock:
+            if k=='Sync' and extra=='manual' and ('Sync',i,'') in self.pending:
+                key=k+':'+str(i)
+                task=self.db.get('task',key,{})
+                self.db.save('task',dict(task,id=key,kind=k,target=i,extra='manual',due=0))
+                return
             if job in self.pending or (k=='Sync' and ('Sync',i,'' if extra else 'manual') in self.pending):
                 return
             if k in ('Sync','Refresh','Backup','Check'):
@@ -204,12 +209,9 @@ class Worker(QObject):
                 d.update(status='Running',error='',requested=bool(extra) or d.get('requested',False))
                 db.save('dest',d)
                 try:
-                    if k=='Check':
-                        accounts=github.check_accounts(db,r)
-                        if not accounts and r.get('visibility')=='public':
-                            r=dict(r,imported=True)
-                    else:
-                        accounts=[a for a in r['accounts'] if db.get('account',a)]
+                    accounts=github.check_accounts(db,r)
+                    if k=='Check' and not accounts and r.get('visibility')=='public':
+                        r=dict(r,imported=True)
                     if managed and not accounts:
                         raise RuntimeError('Waiting for a connected GitHub account')
                     account=accounts[d.get('attempts',0)%len(accounts)] if accounts else None
@@ -217,7 +219,7 @@ class Worker(QObject):
                         raise Conflict('Reconnect or refresh your GitHub account')
                     opts={}
                     if k=='Switch':opts['switch']=extra
-                    if k=='Check' or (k=='Sync' and not extra and cfg.get('notify_only') and previous and not d['requested']):
+                    if k=='Check' or (k=='Sync' and not extra and cfg.get('notify_only') and (previous or d.get('first')) and not d['requested']):
                         opts['check_only']=True
                     profile=db.get('account',account,{})
                     if profile.get('device') and not r.get('imported'):
@@ -229,12 +231,12 @@ class Worker(QObject):
                     elif previous and previous!=d.get('hash') and k=='Sync':
                         self.update_notice.emit(r['name']+' updated to '+d['hash'][:8])
                     d.update(retry=False,requested=False,attempts=0)
-                    if k=='Sync' and d['status']!='Update available':
+                    if k=='Sync' and d['status'] in ('Synced','Empty'):
                         if fresh_copy:
                             self.inbox.post('download',r['name'],dest=d,desktop=not initial or auto.get('notify',True))
                         elif extra or previous!=d.get('hash'):
                             self.inbox.post('sync',r['name'],dest=d)
-                    if initial and auto.get('notify'):
+                    if k=='Sync' and initial and d['status'] in ('Synced','Empty') and auto.get('notify'):
                         self.downloaded.emit(r['name']+' downloaded to '+d['path'])
                 except Exception as e:
                     if managed:
@@ -258,38 +260,54 @@ class Worker(QObject):
         k,i,extra=job
         key=k+':'+str(i)
         name=str(i)
+        failure=None
+        with self.queue_lock:
+            if k=='Sync' and self.db.get('task',key,{}).get('extra')=='manual':
+                extra='manual'
         try:
             d=self.db.get('dest',i)
             if d:
                 name=self.db.get('repo',d['repo'])['name']
             self.progress.emit(k+'   '+name,self.total-len(self.pending),self.total)
-            detail=self.execute(*job)
+            detail=self.execute(k,i,extra)
             self.db.log(k,name,'OK',detail or '')
             self.errors.discard(key)
-            self.db.remove('task',key)
         except Exception as e:
+            failure=e
             self.errors.add(key)
             if k in ('Sync','Check','Switch','Push','Refresh','Backup','Export'):
                 self.inbox.post(classify(k,e),name,str(e),self.db.get('dest',i))
-            task=self.db.get('task',key)
-            if task and not isinstance(e,(Conflict,ValueError)):
-                attempts=task.get('attempts',0)+1
-                delay=min(3600,30*2**min(7,attempts-1))
-                if k=='Refresh':
-                    delay=max(delay,self.db.get('rate',i,{}).get('until',0)-time.time())
-                task.update(due=time.time()+delay,attempts=attempts,extra='manual' if extra=='manual' else '')
-                self.db.save('task',task)
-                self.db.log(k,name,'Retry',f'{e} (in {int(delay)} s)')
-            else:
-                self.db.remove('task',key)
-                self.db.log(k,name,'Failed',str(e))
-            if k not in ('Sync','Refresh','Backup') or (extra and not task):
-                self.message.emit(k+' failed',str(e))
         finally:
             with self.queue_lock:
+                task=self.db.get('task',key)
+                followup=k=='Sync' and extra!='manual' and task and task.get('extra')=='manual'
+                if followup:
+                    task.update(due=0,attempts=0)
+                    self.db.save('task',task)
+                    if failure:
+                        self.db.log(k,name,'Retry',str(failure))
+                elif failure and task and not isinstance(failure,(Conflict,ValueError)):
+                    attempts=task.get('attempts',0)+1
+                    delay=min(3600,30*2**min(7,attempts-1))
+                    if k=='Refresh':
+                        delay=max(delay,self.db.get('rate',i,{}).get('until',0)-time.time())
+                    task.update(due=time.time()+delay,attempts=attempts,extra='manual' if extra=='manual' else '')
+                    self.db.save('task',task)
+                    self.db.log(k,name,'Retry',f'{failure} (in {int(delay)} s)')
+                else:
+                    self.db.remove('task',key)
+                    if failure:
+                        self.db.log(k,name,'Failed',str(failure))
+                if failure and (k not in ('Sync','Refresh','Backup') or (extra and not task)):
+                    self.message.emit(k+' failed',str(failure))
                 self.active.discard(i)
                 self.pending.discard(job)
                 self.dirty=True
+                if followup:
+                    manual=(k,i,'manual')
+                    self.pending.add(manual)
+                    self.total+=1
+                    self.jobs.put(manual)
                 if not self.pending:
                     self.total=0
                     self.progress.emit('Queue finished',0,0)

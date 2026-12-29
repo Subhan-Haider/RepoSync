@@ -1,4 +1,5 @@
 import hashlib
+from tempfile import TemporaryDirectory
 from sync import *
 
 def digest(p):
@@ -25,23 +26,49 @@ def backup(db,d,base,keep=0):
            size=file.stat().st_size,sha256=digest(file),heads=run('bundle','list-heads',file),**location(file))
     db.save('backup',b)
     if keep:
-        versions=sorted([v for v in db.rows('backup') if v['source']==d['id'] and v['base']==base['id']
-                         and not v.get('expired')],key=lambda v:v['date'],reverse=True)
-        for v in versions[keep:]:
-            old=verify(v)
-            if old.parent==folder and old.name==v['id']+'.bundle':
+        versions=sorted([v for v in db.rows('backup',newest_first=True) if v['source']==d['id']
+                         and v['base']==base['id'] and v['id']!=b['id'] and not v.get('expired')],
+                        key=lambda v:datetime.fromisoformat(v['date']).timestamp(),reverse=True)
+        remaining=keep-1
+        for v in versions:
+            old=folder/(v['id']+'.bundle')
+            try:
+                if resolve(v)!=old or old.parent!=folder:
+                    continue
+                old.stat()
+                if remaining:
+                    remaining-=1
+                    continue
+                verify(v)
                 old.unlink()
-                v['expired']=True
-                db.save('backup',v)
-                db.log('Backup',str(d['repo']),'Expired',str(old))
+                status='Expired'
+            except FileNotFoundError:
+                status='Missing'
+            except (OSError,ValueError,RuntimeError) as error:
+                db.log('Backup',str(d['repo']),'Prune skipped',f'{old}: {error}')
+                continue
+            v['expired']=True
+            db.save('backup',v)
+            db.log('Backup',str(d['repo']),status,str(old))
     return b
 
 def restore(b,base):
     file=verify(b)
     path=Path(base)/('Restored-'+b['id'])
-    location(path)
+    destination=location(path)
     if path.exists():
         raise ValueError('Restore folder already exists')
-    run('clone','--',file,path)
-    run('fsck','--full',cwd=path)
+    with TemporaryDirectory(dir=path.parent,prefix='.RepoSync-restore-') as staging:
+        restored=Path(staging)/'repository'
+        run('clone','--',file,restored)
+        refs=run('bundle','list-heads',file).splitlines()
+        if any(line.endswith(' refs/remotes/origin/HEAD') for line in refs):
+            run('update-ref','--no-deref','-d','refs/remotes/origin/HEAD',cwd=restored)
+        run('fetch','--update-head-ok','--refmap=','origin','+refs/*:refs/*',cwd=restored)
+        run('fsck','--full',cwd=restored)
+        if resolve(destination)!=path:
+            raise OSError('Volume changed')
+        if path.exists():
+            raise ValueError('Restore folder already exists')
+        restored.rename(path)
     return path

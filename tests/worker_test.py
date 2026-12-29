@@ -53,4 +53,35 @@ with tempfile.TemporaryDirectory(dir='.',ignore_cleanup_errors=True) as tmp:
         finally:
             w.stop=True
             w.thread.join()
-            db.db.close()
+
+    # Upgrade a queued scheduled sync, then request a manual sync during an active check.
+    with patch('worker.threading.Thread.start'):
+        w=Worker(db)
+    w.add('Sync',d['id'])
+    w.add('Sync',d['id'],'manual')
+    assert w.jobs.qsize()==1 and db.get('task','Sync:'+d['id'])['extra']=='manual'
+    with patch.object(w,'execute',return_value='') as execute:
+        w.perform(w.jobs.get_nowait())
+        execute.assert_called_once_with('Sync',d['id'],'manual')
+    w.add('Sync',d['id'])
+    def request_manual(k,i,extra):
+        assert extra==''
+        w.add(k,i,'manual')
+    with patch.object(w,'execute',side_effect=request_manual):
+        w.perform(w.jobs.get_nowait())
+    assert w.jobs.qsize()==1 and db.get('task','Sync:'+d['id'])['extra']=='manual'
+    with patch.object(w,'execute',return_value='') as execute:
+        w.perform(w.jobs.get_nowait())
+        execute.assert_called_once_with('Sync',d['id'],'manual')
+    assert not w.pending and not db.rows('task')
+
+    db.save('account',dict(id='expired',device=True,expires=1))
+    db.save('account',dict(id='test',device=True,expires=0))
+    db.save('repo',dict(r,accounts=['expired','test']))
+    def transfer(d,r,account,**kwargs):
+        assert account=='test' and kwargs['token']=='test-token'
+        d.update(status='Synced')
+    with patch('worker.github.access',return_value='test-token') as access,patch('worker.synchronize',side_effect=transfer):
+        w.execute('Sync',d['id'],'manual')
+        assert access.call_args.args[0]['id']=='test'
+    db.db.close()

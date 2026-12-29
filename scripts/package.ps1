@@ -36,6 +36,7 @@ foreach($type in 'header','welcome'){
 }
 $image.Dispose()
 $nsis=@("$env:ProgramFiles\NSIS\makensis.exe",[IO.Path]::Combine([Environment]::GetFolderPath('ProgramFilesX86'),'NSIS','makensis.exe'),"$env:LOCALAPPDATA\electron-builder\Cache\nsis\nsis-3.0.4.1\makensis.exe") | Where-Object {Test-Path $_} | Select-Object -First 1
+if (!$nsis) { $nsis = (Get-Command makensis.exe -CommandType Application -ErrorAction SilentlyContinue).Source }
 if(!$nsis){throw 'Install NSIS 3 with Modern UI 2 to build the Windows wizard.'}
 $source = 'scripts\Branchport.nsi'
 if ($TestInstall) {

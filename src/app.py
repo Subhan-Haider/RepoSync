@@ -980,6 +980,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         p,_=QFileDialog.getOpenFileName(self,'Recover trusted RepoSync manifest','','Manifest (*.json)')
         if not p or not self.ask('Recover missing entries from your own trusted manifest? Reconnect GitHub afterwards.'):return
         data=json.loads(Path(p).read_text(encoding='utf8'))
+        entries=[]
         for k in ['repo','dest','base','backup']:
             for obj in data[k]:
                 if k=='repo':
@@ -988,7 +989,8 @@ class Window(QMainWindow,Explorer,DesktopUI):
                     if not re.fullmatch('[0-9a-f]{32}',obj['id']):raise ValueError('Invalid ID')
                     if not Path(obj['path']).is_absolute() or '..' in Path(obj['path']).parts:raise ValueError('Invalid path')
                     if k=='dest':obj.update(requested=False,retry=False,status='Recovered')
-                if not self.db.get(k,obj['id']):self.db.save(k,obj)
+                entries.append((k,obj))
+        self.db.insert_missing(entries)
         self.render()
     def choose_default(self):
         p=self.pick()
@@ -1000,7 +1002,8 @@ class Window(QMainWindow,Explorer,DesktopUI):
         self.cfg.update({k:b.isChecked() for k,b in self.flags.items()})
         self.cfg.update(default=self.default.text(),usb=self.usb.isChecked(),arrival_enabled=self.usb.isChecked(),interval=self.interval.value(),keep=self.keep.value(),hours=self.hours.value())
         self.db.save('config',self.cfg)
-        if old!=self.cfg['interval'] and self.cfg['interval'] and self.db.rows('account'):self.all()
+        if old!=self.cfg['interval']:
+            self.worker.wake.set()
         self.theme()
         self.status.setText('Settings saved')
     def reveal(self):
