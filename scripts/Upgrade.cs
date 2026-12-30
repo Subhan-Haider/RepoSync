@@ -2,7 +2,6 @@ using System;
 using System.Windows.Forms;
 using System.IO;
 using System.Diagnostics;
-using System.Threading;
 using Microsoft.Win32;
 
 partial class Setup {
@@ -22,9 +21,11 @@ partial class Setup {
      if(!parent.MainModule.FileName.Equals(target,StringComparison.OrdinalIgnoreCase)) throw new Exception("Unexpected parent");
      File.WriteAllText(Path.Combine(Path.GetDirectoryName(self),"handoff-"+args[1]),id);
      if(!parent.WaitForExit(180000)) throw new Exception("Application still active");
-   } catch(Exception e) { File.WriteAllText(log,e.Message);return; }
+   } catch(Exception e) { LogUpgrade(log,e.Message);return; }
    string[] names=portable?new[]{"_internal","RepoSync.exe"}:new[]{"_internal","RepoSync.exe","installed.files","Setup.exe"};
    int saved=0,placed=0;
+   Process child=null;
+   bool confirmed=false;
    try {
      var extract=Process.Start(self,"/S /extract /D="+stage);
      extract.WaitForExit();
@@ -41,15 +42,12 @@ partial class Setup {
      foreach(string name in names) {
        MovePart(stage,root,name);placed++;
      }
-     var child=Process.Start(target,flags+" --updated "+id);
+     child=Process.Start(target,flags+" --updated "+id);
      for(int n=0;n<600 && !File.Exists(ready);n++) {
        if(child.WaitForExit(200))throw new Exception("New version exited during startup");
      }
-     if(!File.Exists(ready)) {
-       File.WriteAllText(log,"Startup unconfirmed. Previous binaries retained at "+old);
-       return;
-     }
-     File.WriteAllText(log,"Installed "+Application.ProductVersion);
+     if(!File.Exists(ready))throw new Exception("New version did not confirm startup");
+     confirmed=true;
      if(!portable)using(var reg=Registry.CurrentUser.OpenSubKey(key,true)){
        if(reg!=null){
          reg.SetValue("DisplayVersion",Application.ProductVersion);
@@ -57,13 +55,30 @@ partial class Setup {
          reg.SetValue("UninstallString","\""+Path.Combine(root,"Setup.exe")+"\"");
        }
      }
+     LogUpgrade(log,"Installed "+Application.ProductVersion);
    }catch(Exception e){
-     File.WriteAllText(log,e.Message+" Previous files: "+old);
-     if(File.Exists(ready))return;
-     for(int n=placed-1;n>=0;n--)MovePart(root,stage,names[n]);
-     for(int n=saved-1;n>=0;n--)MovePart(old,root,names[n]);
-     Process.Start(target,flags+" --rollback");
+     if(confirmed){LogUpgrade(log,e.Message+" Previous files: "+old);return;}
+     try {
+       if(child!=null && !child.HasExited){
+         try {child.Kill();} catch(InvalidOperationException){if(!child.HasExited)throw;}
+         if(!child.WaitForExit(10000))throw new Exception("New version did not stop");
+       }
+       for(int n=placed-1;n>=0;n--)MovePart(root,stage,names[n]);
+       for(int n=saved-1;n>=0;n--)MovePart(old,root,names[n]);
+       LogUpgrade(log,e.Message+" Previous version restored.");
+       Process.Start(target,flags+" --rollback");
+     }catch(Exception rollback){
+       LogUpgrade(log,e.Message+" Recovery could not finish: "+rollback.Message+" Previous files: "+old);
+       throw;
+     }
+   }finally{
+     if(child!=null)child.Dispose();
    }
+ }
+ static void LogUpgrade(string path,string message){
+   try {File.WriteAllText(path,message);}
+   catch(IOException){Console.WriteLine(message);}
+   catch(UnauthorizedAccessException){Console.WriteLine(message);}
  }
  static void MovePart(string from,string to,string name){
    string a=Path.Combine(from,name),b=Path.Combine(to,name);

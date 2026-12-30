@@ -1,12 +1,27 @@
-import os,sys,threading,time,subprocess,shutil
+import ctypes,os,sys,threading,time,subprocess,shutil
 from pathlib import Path
 from datetime import datetime
 from PySide6.QtCore import QObject,Signal,QTimer
-from PySide6.QtWidgets import QDialog,QVBoxLayout,QGridLayout,QSpinBox,QProgressBar,QPlainTextEdit
+from PySide6.QtWidgets import QDialog,QVBoxLayout,QGridLayout,QSpinBox,QProgressBar,QPlainTextEdit,QMessageBox
 from inbox_ui import line,control
 from library_view import FilterBox
 from workspace import Toggle,caption
-import updates,github,background
+import updates,github
+
+def install_mode():
+    if os.name!='nt' or not getattr(sys,'frozen',False):
+        return 'source'
+    length=ctypes.c_uint32()
+    # A packaged process needs a buffer for its package name.
+    if ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(length),None)==122:
+        return 'store'
+    if '--portable' in sys.argv:
+        return 'portable'
+    root=Path(sys.executable).parent
+    # Only the Setup installer creates both of these files.
+    if not all((root/name).is_file() for name in ('Setup.exe','installed.files')):
+        return 'managed'
+    return 'shared' if (root/'machine.install').is_file() else 'installed'
 
 class Manager(QObject):
     done=Signal(object)
@@ -15,6 +30,7 @@ class Manager(QObject):
         super().__init__(w)
         self.w=w
         self.db=w.db
+        self.mode=install_mode()
         self.cfg=self.db.get('updates',1,dict(id=1))
         self.running=False
         self.stop=threading.Event()
@@ -29,7 +45,7 @@ class Manager(QObject):
         self.progress.connect(self.advance)
         self.clock=QTimer(self)
         self.clock.timeout.connect(self.tick)
-        if os.name=='nt' and getattr(sys,'frozen',False) and '--smoke' not in sys.argv:
+        if self.mode in ('portable','installed','shared') and '--smoke' not in sys.argv:
             self.clock.start(5000)
         self.dialog=None
         self.requested=False
@@ -39,26 +55,26 @@ class Manager(QObject):
         self.db.log('Update',github.VERSION,state,detail)
 
     def tick(self):
-        if self.stop.is_set() or self.running:
+        if self.stop.is_set() or self.running or self.mode in ('store','managed'):
             return
         hold=self.w.worker.hold
         if self.offline and not hold:
             self.next=0
         self.offline=bool(hold)
-        shared=(Path(sys.executable).parent/'machine.install').is_file()
-        if self.package and (self.install or (not shared and self.cfg.get('auto') and self.cfg.get('idle',True) and
-                time.time()>self.cfg.get('later',0) and not self.dialog and not self.w.isVisible())):
-            if not self.w.worker.pending and not self.w.worker.active:
-                self.install=True
-                self.w.quit()
-            else:
-                self.status='Waiting for active tasks to finish. Resume any paused queue.'
+        if self.package and self.install:
+            self.w.quit()
+            return
+        if (self.package and self.mode!='shared' and self.cfg.get('auto') and self.cfg.get('idle',True)
+                and time.time()>self.cfg.get('later',0) and not self.dialog and not self.w.isVisible()
+                and not self.w.worker.pending and not self.w.worker.active):
+            self.install=True
+            self.w.quit()
             return
         if not hold and self.cfg.get('check',True) and time.time()>=self.next:
             self.check()
 
     def check(self,download=False,now=False):
-        if self.running or self.stop.is_set():
+        if self.running or self.stop.is_set() or self.mode in ('store','managed'):
             return
         if self.install:
             return
@@ -72,7 +88,7 @@ class Manager(QObject):
                 feed=updates.Feed(self.db)
                 m=feed.latest(cfg.get('beta',False))
                 package=None
-                if m and (download or cfg.get('download',True) or cfg.get('auto')):
+                if m and (download or cfg.get('download',True)):
                     package=feed.download(m,self.progress.emit,self.stop)
                 self.done.emit((m,package,None))
             except Exception as e:
@@ -88,14 +104,18 @@ class Manager(QObject):
         self.running=False
         m,package,error=result
         if error:
-            self.package=None
+            self.requested=False
             self.errors+=1
             self.next=time.time()+min(3600,60*2**min(6,self.errors-1))
-            self.status=error
+            self.status=f'{error} A verified installer is still ready.' if self.package else error
+            self.percent=100 if self.package else 0
             self.log('Failed',error)
             return
         self.errors=0
         self.next=time.time()+self.cfg.get('hours',6)*3600
+        if package is None and m and self.release and all(
+                m.get(key)==self.release.get(key) for key in ('version','sha256','size')):
+            package=self.package
         self.release,self.package=m,package
         if m:
             self.cfg['notes']=m['notes']
@@ -109,29 +129,30 @@ class Manager(QObject):
         self.percent=100 if package else 0
         self.log(self.status,self.cfg['latest'])
         if self.requested and package:
-            self.install=True
-            self.tick()
+            self.install_now()
 
     def handoff(self):
+        if self.mode in ('store','managed'):
+            return
         if not self.package or not (self.install or self.cfg.get('auto') and self.cfg.get('exit') and time.time()>self.cfg.get('later',0)):
             return
         if not getattr(sys,'frozen',False):
             raise RuntimeError('Install updates from a packaged build.')
-        if (Path(sys.executable).parent/'machine.install').is_file() and not self.install:
+        if self.mode=='shared' and not self.install:
             return
         path,sig=self.package
         updates.check_file(path,self.release,sig)
         exe=Path(sys.executable)
         if shutil.disk_usage(exe.parent).free<self.release['size']*5:
             raise RuntimeError('Insufficient space to stage update')
-        if (exe.parent/'machine.install').is_file():
+        if self.mode=='shared':
             subprocess.Popen([str(path)],env=dict(os.environ,PYINSTALLER_RESET_ENVIRONMENT='1'))
             self.log('Administrator approval required',self.release['version'])
             return
         marker=path.parent/f'handoff-{os.getpid()}'
         marker.unlink(missing_ok=True)
         args=[str(path),'/upgrade',str(os.getpid()),str(exe.parent),
-              'portable' if '--portable' in sys.argv else 'installed','window' if self.visible else 'tray']
+              'portable' if self.mode=='portable' else 'installed','window' if self.visible else 'tray']
         child=subprocess.Popen(args,env=dict(os.environ,PYINSTALLER_RESET_ENVIRONMENT='1'))
         for _ in range(200):
             if marker.exists():
@@ -146,6 +167,12 @@ class Manager(QObject):
         if os.name!='nt':
             import webbrowser
             webbrowser.open('https://github.com/Subhan-Haider/RepoSync/releases')
+            return
+        if self.mode=='store':
+            QMessageBox.information(self.w,'Software Updates','Update RepoSync from the Microsoft Store or the MSIX distribution channel you used to install it.')
+            return
+        if self.mode=='managed':
+            QMessageBox.information(self.w,'Software Updates','Install a newer package from the same source you used to install RepoSync.')
             return
         if self.dialog:
             self.dialog.raise_()
@@ -254,8 +281,17 @@ class Manager(QObject):
         self.dialog=None
 
     def update_now(self):
+        if self.mode in ('store','managed'):
+            return
         if self.package:
-            self.install=True
-            self.tick()
+            self.install_now()
         else:
             self.check(True,True)
+
+    def install_now(self):
+        self.requested=False
+        if self.w.worker.has_transient_jobs() and not self.w.ask(
+                'Restart and install the update? Queued one-time actions may need to be started again.'):
+            return
+        self.install=True
+        self.tick()

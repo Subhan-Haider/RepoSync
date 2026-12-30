@@ -87,18 +87,22 @@ class Feed:
             rows.extend(batch)
             if len(batch)<100:
                 break
+        incomplete=False
         for v,r in releases(rows,beta):
             self.assets={a['name']:a['id'] for a in r['assets'] if a['state']=='uploaded'}
             # Older Branchport installers target a different installation.
             if FILE not in self.assets and 'Branchport-Setup.exe' in self.assets:
                 continue
             if not {'update.json','update.json.sig',FILE,FILE+'.sig'}<=self.assets.keys():
-                raise ValueError('Release is missing signed update files. Will retry.')
+                incomplete=True
+                continue
             raw=self.small('update.json')
             sig=self.small('update.json.sig')
             m=verify(raw,sig,str(v))
             if m['platform']=='win-x64' and m['minimum_build']<=sys.getwindowsversion().build:
                 return m
+        if incomplete:
+            raise ValueError('Release is missing signed update files. Will retry.')
         return None
 
     def download(self,m,progress,cancel):

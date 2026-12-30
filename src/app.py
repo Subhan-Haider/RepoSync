@@ -1112,11 +1112,13 @@ if __name__=='__main__':
             uid=sys.argv[sys.argv.index('--updated')+1]
             if re.fullmatch('[a-f0-9]{32}',uid):
                 stage=Path(sys.executable).parent/('.update-'+uid)
-                if stage.is_dir():
-                    (stage/'started').touch()
-                    w.updates.log('Installed',github.VERSION)
-                    if w.updates.cfg.get('installed',True):
-                        w.inbox.post('installed','RepoSync '+github.VERSION)
+                def confirm_update():
+                    if stage.is_dir():
+                        (stage/'started').touch()
+                        w.updates.log('Installed',github.VERSION)
+                        if w.updates.cfg.get('installed',True):
+                            w.inbox.post('installed','RepoSync '+github.VERSION)
+                QTimer.singleShot(0,confirm_update)
         if '--rollback' in sys.argv:
             w.updates.cfg['auto']=False
             db.save('updates',w.updates.cfg)

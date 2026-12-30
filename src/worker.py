@@ -7,6 +7,8 @@ from PySide6.QtCore import QObject,Signal
 import automatic,github,reports,backup,public,recovery
 from sync import *
 
+DURABLE_TASKS=('Sync','Refresh','Backup','Check')
+
 class Worker(QObject):
     changed=Signal()
     progress=Signal(str,int,int)
@@ -46,7 +48,7 @@ class Worker(QObject):
                 return
             if job in self.pending or (k=='Sync' and ('Sync',i,'' if extra else 'manual') in self.pending):
                 return
-            if k in ('Sync','Refresh','Backup','Check'):
+            if k in DURABLE_TASKS:
                 key=k+':'+str(i)
                 item=self.db.get('task',key,{})
                 if item.get('due',0)>time.time() and not extra:
@@ -57,6 +59,10 @@ class Worker(QObject):
             self.pending.add(job)
             self.total+=1
             self.jobs.put(job)
+
+    def has_transient_jobs(self):
+        with self.queue_lock:
+            return any(kind not in DURABLE_TASKS for kind,_,_ in self.pending)
 
     def schedule(self):
         db=self.db
