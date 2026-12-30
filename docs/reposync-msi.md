@@ -3,10 +3,10 @@
 Build the Windows desktop bundle with scripts/build.ps1, then run the following from the project root with WiX Toolset 3.14.1 binaries.
 
 ```powershell
-python scripts/build-msi.py dist/v1.10.0/Branchport build/wix314
+python scripts/build-msi.py dist/v1.10.6/RepoSync build/wix3141
 ```
 
-Windows Installer displays RepoSync and S. Tech Studio. The MSI installs the existing Branchport desktop payload in Program Files and creates a RepoSync Start menu shortcut. Git for Windows with Credential Manager remains a separate prerequisite.
+Windows Installer displays RepoSync and S. Tech Studio. The MSI installs the RepoSync desktop payload in Program Files and creates a RepoSync Start menu shortcut. Git for Windows with Credential Manager remains a separate prerequisite.
 
 Partner Center assigns the following identity for an MSIX manifest. MSI uses a separate Windows Installer upgrade code.
 

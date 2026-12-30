@@ -42,8 +42,14 @@ def synchronize(d,r,account,remote=None,push=False,switch='',check_only=False,to
             d.update(status='Pending',behind=0)
             return
         p.parent.mkdir(parents=True,exist_ok=True)
+        tracked = d.get('tracked')
+        if tracked:
+            git('check-ref-format','refs/heads/'+tracked,cwd=p.parent)
         temp=p.with_name('.RepoSync-'+uid())
-        git('clone','--origin','origin','--',url,str(temp),cwd=p.parent)
+        branch_option = ['--branch='+tracked] if tracked else []
+        git('clone','--origin','origin',*branch_option,'--',url,str(temp),cwd=p.parent)
+        if tracked and git('branch','--show-current',cwd=temp)!=tracked:
+            raise Conflict('Remote branch '+tracked+' is unavailable.')
         (temp/'.git'/'RepoSync-id').write_text(d['id'])
         if resolve(d)!=p:
             raise OSError('Volume changed')

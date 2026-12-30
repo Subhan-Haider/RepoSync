@@ -12,7 +12,8 @@ parser.add_argument('wix', type=Path)
 args = parser.parse_args()
 app = args.app.resolve()
 version = (app / '_internal' / 'VERSION').read_text().strip()
-if not re.fullmatch(r'\d+\.\d+\.\d+', version) or not (app / 'Branchport.exe').is_file():
+executable = 'RepoSync.exe' if (app / 'RepoSync.exe').is_file() else 'Branchport.exe'
+if not re.fullmatch(r'\d+\.\d+\.\d+', version) or not (app / executable).is_file():
     raise SystemExit('Supply a packaged Windows app with a numeric release version.')
 
 upgrade = uuid.UUID('9e1dde28-e719-4bbe-baad-01c348dc1c31')
@@ -33,7 +34,7 @@ condition = ET.SubElement(product, 'Condition', Message='Windows 10 or later wit
 condition.text = 'Installed OR (VersionNT64 AND WindowsBuild >= 10240)'
 ET.SubElement(product, 'Icon', Id='RepoSync.ico', SourceFile=str(Path('assets/Branchport.ico').resolve()))
 ET.SubElement(product, 'Property', Id='ARPPRODUCTICON', Value='RepoSync.ico')
-ET.SubElement(product, 'Property', Id='ARPHELPLINK', Value='https://github.com/Subhan-Haider/Branchport/issues')
+ET.SubElement(product, 'Property', Id='ARPHELPLINK', Value='https://github.com/Subhan-Haider/RepoSync/issues')
 target = ET.SubElement(product, 'Directory', Id='TARGETDIR', Name='SourceDir')
 programs = ET.SubElement(target, 'Directory', Id='ProgramFiles64Folder')
 install = ET.SubElement(programs, 'Directory', Id='INSTALLFOLDER', Name='RepoSync')
@@ -53,13 +54,13 @@ for file in sorted(app.rglob('*')):
     if not file.is_file():
         continue
     path = file.relative_to(app)
-    if path.parts[0] not in ('_internal', 'Branchport.exe'):
+    if path.parts[0] not in ('_internal', executable):
         continue
     comp = identifier('C', path)
     component = ET.SubElement(directory(path.parent), 'Component', Id=comp,
                               Guid=str(uuid.uuid5(upgrade, path.as_posix().lower())), Win64='yes')
     installed = ET.SubElement(component, 'File', Id=identifier('F', path), Source=str(file), KeyPath='yes')
-    if path == Path('Branchport.exe'):
+    if path == Path(executable):
         ET.SubElement(installed, 'Shortcut', Id='RepoSyncShortcut', Directory='ProgramMenuFolder',
                       Name='RepoSync', WorkingDirectory='INSTALLFOLDER', Advertise='yes')
     ET.SubElement(feature, 'ComponentRef', Id=comp)

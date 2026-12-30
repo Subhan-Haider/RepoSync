@@ -104,12 +104,13 @@ def snapshot(db):
 
 def restore(db,root):
     root = check(Path(root))
-    existing = db.rows('dest')
-    ids = {d['id'] for d in existing}
-    paths = {path_key(d) for d in existing}
+    existing = {d['id']:d for d in db.rows('dest')}
+    ids = set(existing)
+    paths = {path_key(d) for d in existing.values()}
     volume = location(root)['volume']
     entries, pending, skipped = [], [], []
-    names = {r['id']:r['name'] for r in db.rows('repo')}
+    repos = {}
+    restored = 0
     rows,encrypted=unpack(root/FILE)
     available={}
     for item in rows:
@@ -121,7 +122,9 @@ def restore(db,root):
             raise ValueError('Invalid recovery ID')
         p = check(root/folder)
         key = path_key(dict(volume=volume,path=str(p)))
-        if i in ids or key in paths or names.get(r['id'],name)!=name:
+        current = existing.get(i)
+        same_copy = current and current['repo']==r['id'] and path_key(current)==key
+        if not same_copy and (i in ids or key in paths):
             skipped.append(folder)
             continue
         present = p.exists()
@@ -130,11 +133,14 @@ def restore(db,root):
             if not marker.is_file() or marker.read_text()!=i:
                 skipped.append(folder)
                 continue
-        repo = dict(id=r['id'],name=name,owner=name.split('/')[0],accounts=[],
-                    url='https://github.com/'+name,visibility=r.get('visibility','private'),
-                    size=int(r.get('size',0)))
-        repo.update({k:str(r.get(k) or '') for k in TEXT})
-        repo.update({k:r.get(k) is True for k in FLAGS})
+        if r['id'] not in repos:
+            repo = dict(id=r['id'],name=name,owner=name.split('/')[0],accounts=[],
+                        url='https://github.com/'+name,visibility=r.get('visibility','private'),
+                        size=int(r.get('size',0)))
+            repo.update({k:str(r.get(k) or '') for k in TEXT})
+            repo.update({k:r.get(k) is True for k in FLAGS})
+            repos[r['id']] = repo
+        repo = repos[r['id']]
         for profile in r.get('profiles',[]) if encrypted else []:
             login=profile['id']
             if login not in available:
@@ -146,18 +152,34 @@ def restore(db,root):
                     available[login]=False
                 if available[login]:
                     entries.append(('account',account))
-            if available[login]:
+            if available[login] and login not in repo['accounts']:
                 repo['accounts'].append(login)
+        if same_copy:
+            skipped.append(folder)
+            continue
         d = dict(id=i,repo=r['id'],status='Recovered' if present else 'Pending',
                  retry=False,requested=False,volume=volume,path=str(p))
         if present:
             d.update({k:str(item[k]) for k in PROGRESS if item.get(k)})
+            d['origin'] = 'https://github.com/'+folder+'.git'
         else:
             d['awaiting_resume']=True
+            if tracked := item.get('tracked') or item.get('branch'):
+                d['tracked'] = str(tracked)
             pending.append(i)
         ids.add(i)
         paths.add(key)
-        names[r['id']] = name
-        entries.extend([('repo',repo),('dest',d)])
-    db.insert_missing(entries)
-    return len(entries)//2,pending,skipped
+        entries.append(('dest',d))
+        restored += 1
+    with db.lock:
+        updates = []
+        for repo in repos.values():
+            current = db.get('repo',repo['id'])
+            if current is None:
+                entries.append(('repo',repo))
+            else:
+                accounts = list(dict.fromkeys(current['accounts'] + repo['accounts']))
+                if accounts != current['accounts']:
+                    updates.append(('repo',dict(current,accounts=accounts)))
+        db.insert_missing(entries,updates=updates)
+    return restored,pending,skipped

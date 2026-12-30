@@ -34,11 +34,13 @@ class Store:
         with self.lock,self.db:
             if k in ('dest','repo'): self.inventory_revision += 1
             self.db.execute('replace into items values(?,?,?)',(k,str(item['id']),json.dumps(item)))
-    def insert_missing(self,entries):
+    def insert_missing(self,entries,*,updates=()):
         with self.lock,self.db:
             self.inventory_revision += 1
             self.db.executemany('insert into items values(?,?,?) on conflict(kind,id) do nothing',
                                 ((k,str(item['id']),json.dumps(item)) for k,item in entries))
+            self.db.executemany('update items set data=? where kind=? and id=?',
+                                ((json.dumps(item),k,str(item['id'])) for k,item in updates))
     def remove(self,k,i):
         with self.lock,self.db:
             if k=='dest':

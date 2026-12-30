@@ -8,9 +8,11 @@ $appRoot = (Resolve-Path -LiteralPath $App).Path
 $packTool = (Resolve-Path -LiteralPath $MakeAppx).Path
 $version = (Get-Content -LiteralPath "$appRoot\_internal\VERSION" -Raw).Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+$') {throw 'Use a numeric desktop version.'}
+$executable = 'RepoSync.exe'
+if (!(Test-Path -LiteralPath (Join-Path $appRoot $executable) -PathType Leaf)) { $executable = 'Branchport.exe' }
 $stage = Join-Path (Resolve-Path build).Path ('msix-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory "$stage\Assets" | Out-Null
-Copy-Item -LiteralPath "$appRoot\Branchport.exe","$appRoot\_internal" -Destination $stage -Recurse
+Copy-Item -LiteralPath "$appRoot\$executable","$appRoot\_internal" -Destination $stage -Recurse
 Add-Type -AssemblyName System.Drawing
 $logo = [Drawing.Image]::FromFile((Resolve-Path assets/Branchport-Logo.png).Path)
 try {
@@ -42,7 +44,7 @@ try {
   </Dependencies>
   <Resources><Resource Language="en-us" /></Resources>
   <Applications>
-    <Application Id="RepoSync" Executable="Branchport.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="RepoSync" Executable="$executable" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="RepoSync" Description="Manage and synchronize Git repositories."
         Square44x44Logo="Assets\Logo44.png" Square150x150Logo="Assets\Logo150.png" BackgroundColor="transparent" />
     </Application>

@@ -87,6 +87,16 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
             manifest.write_text(json.dumps(data),encoding='utf8')
             w.recover()
         assert db.get('repo',101)==recovered and db.get('repo',1)==existing
+
+        downloads=Path(tmp).resolve()/'downloads'
+        downloads.mkdir()
+        (downloads/'RepoSync-recovery.json').write_text('unreadable recovery inventory')
+        with patch.object(w.worker,'add') as enqueue,patch.object(w,'restore_downloads') as recover:
+            w.download([101],str(downloads))
+            recover.assert_not_called()
+            added=next(d for d in db.rows('dest') if d['repo']==101)
+            assert Path(added['path'])==downloads/'example/recovered'
+            enqueue.assert_called_once_with('Sync',added['id'],'manual')
         print('PASS ten pages, light/dark, two sizes, dashboard values and filters')
     finally:
         w.worker.stop=True

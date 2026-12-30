@@ -878,13 +878,6 @@ class Window(QMainWindow,Explorer,DesktopUI):
         ids=ids or self.selected(self.repos,True)
         base=base or self.pick()
         if not base:return
-        root=Path(base)
-        if ((root/recovery.FILE).is_file()
-                and not any(Path(d['path']).parent.parent==root for d in self.db.rows('dest'))
-                and recovery.read(root/recovery.FILE)):
-            self.idle()
-            self.restore_downloads(root)
-            return
         errors=[]
         known={(x['volume'],os.path.normcase(x['path'][2:] if os.name=='nt' else x['path'])) for x in self.db.rows('dest')}
         for i in ids:
