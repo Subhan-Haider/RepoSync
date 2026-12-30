@@ -13,6 +13,7 @@ class Store:
         self.root = Path(root)
         self.root.mkdir(exist_ok=True, parents=True)
         self.lock = threading.RLock()
+        self.inventory_revision = 0
         self.db = sqlite3.connect(self.root/'library.db', check_same_thread=False)
         self.db.executescript("""
         pragma journal_mode=WAL;
@@ -31,13 +32,18 @@ class Store:
             return json.loads(row[0]) if row else default
     def save(self,k,item):
         with self.lock,self.db:
+            if k in ('dest','repo'): self.inventory_revision += 1
             self.db.execute('replace into items values(?,?,?)',(k,str(item['id']),json.dumps(item)))
     def insert_missing(self,entries):
         with self.lock,self.db:
+            self.inventory_revision += 1
             self.db.executemany('insert into items values(?,?,?) on conflict(kind,id) do nothing',
                                 ((k,str(item['id']),json.dumps(item)) for k,item in entries))
     def remove(self,k,i):
         with self.lock,self.db:
+            if k=='dest':
+                self.inventory_revision += 1
+                self.db.execute("replace into items select 'forgotten-copy',id,data from items where kind='dest' and id=?",(str(i),))
             self.db.execute('delete from items where kind=? and id=?',(k,str(i)))
     def log(self,*args):
         with self.lock,self.db:

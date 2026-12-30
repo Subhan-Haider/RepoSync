@@ -4,7 +4,7 @@ import background
 from transfer import budget
 import queue,time
 from PySide6.QtCore import QObject,Signal
-import automatic,github,reports,backup,public
+import automatic,github,reports,backup,public,recovery
 from sync import *
 
 class Worker(QObject):
@@ -102,6 +102,8 @@ class Worker(QObject):
                 self.add('Refresh',a['id'])
         self.first_scan=False
         for d in db.rows('dest'):
+            if d.get('awaiting_resume'):
+                continue
             if d['id'] in self.active:
                 continue
             if d['volume'] not in drives:
@@ -205,6 +207,8 @@ class Worker(QObject):
                 fresh_copy=not d.get('last')
                 initial=d.get('automatic') and fresh_copy
                 previous=d.get('hash')
+                if k=='Sync' and extra=='manual':
+                    d.pop('awaiting_resume',None)
                 old_status=d['status']
                 d.update(status='Running',error='',requested=bool(extra) or d.get('requested',False))
                 db.save('dest',d)
@@ -320,8 +324,18 @@ class Worker(QObject):
         tick=0
         report=0
         retry_report=0
+        revision, checkpoint, refresh = -1, 0, 0
         while not self.stop:
             try:
+                current = self.db.inventory_revision
+                if time.time()>=refresh or (current!=revision and time.time()>=checkpoint):
+                    revision=current
+                    checkpoint=time.time()+2
+                    refresh=time.time()+60
+                    try:
+                        recovery.snapshot(self.db)
+                    except Exception as exc:
+                        self.db.log('Recovery','Inventory','Failed',str(exc))
                 if time.time()>tick or self.wake.is_set():
                     cfg=self.db.get('config',1,{})
                     tick=time.time()+5
@@ -391,4 +405,8 @@ class Worker(QObject):
                 self.changed.emit()
                 time.sleep(1)
         pool.shutdown(wait=True)
+        try:
+            recovery.snapshot(self.db)
+        except Exception as exc:
+            self.db.log('Recovery','Inventory','Failed',str(exc))
         self.finished.emit()

@@ -1,5 +1,11 @@
 # RepoSync release notes
 
+## 1.10.7 - Encrypted download folder recovery
+
+- Save an encrypted recovery inventory alongside each download root.
+- Recover verified existing copies after reinstalling on the same computer and optionally restart missing downloads.
+- Reuse available GitHub credentials from the operating system’s secure store during recovery.
+
 ## 1.10.6 - Backup recovery and synchronization fixes
 
 - Preserve Git references during bundle restore, including remote-only branches.

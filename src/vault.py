@@ -1,5 +1,5 @@
 """Use only native secure stores, without a plaintext backend."""
-import sys
+import sys, secrets, threading
 if sys.platform == 'win32':
     from windows_vault import *
 else:
@@ -32,3 +32,23 @@ else:
                 backend.delete_password('RepoSync/GitHub', login.lower())
         except Exception:
             raise RuntimeError('Unlock your system keyring before disconnecting.') from None
+
+_key_lock = threading.Lock()
+
+def recovery_key(create=False):
+    service = 'RepoSync/Recovery/v1'
+    with _key_lock:
+        if sys.platform == 'win32':
+            value = read('inventory',target=service)
+        else:
+            backend = store()
+            value = backend.get_password(service,'inventory')
+        if value is None and create:
+            value = secrets.token_hex(32)
+            if sys.platform == 'win32':
+                save('inventory',value,target=service)
+            else:
+                backend.set_password(service,'inventory',value)
+        if not value:
+            raise RuntimeError('Recovery key unavailable. Use the original computer and OS account.')
+        return bytes.fromhex(value)

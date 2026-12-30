@@ -122,6 +122,10 @@ For portable use, copy the entire **dist\v1.10.0\RepoSync** directory to a writa
 
 ## Data protection
 
+RepoSync keeps one `RepoSync-recovery.json` in each download root, alongside the owner folders. Its authenticated encrypted payload includes repository names, branches, recent commit IDs, labels, download mappings and associated GitHub account identities. GitHub tokens remain in native secure storage. RepoSync stores a separate recovery key there and recreates missing files from its local library while running. Losing this key makes encrypted recovery files unreadable. Keep the original OS profile and secure store intact. Legacy plaintext inventories are upgraded on a successful snapshot.
+
+After reinstalling on the same computer, open **Destinations → Recover download folder** and select the trusted root. RepoSync verifies each existing copy's marker, skips conflicts and offers to restart missing downloads. It reuses available device credentials and refreshes the associated accounts. Reconnect GitHub if access is missing, expired or revoked. Use **Synchronization → Sync selected** to restart pending copies. Interrupted clones start again from the beginning. Recovery encryption does not cover the repositories, SQLite database, reports or Git bundles. Keep separate backups.
+
 Backups contain committed Git objects and references. They exclude working changes, ignored files, LFS payloads, separate submodule repositories and Git settings. Keep separate file backups. Reports, database and bundles can contain private information and are unencrypted. Use protected folders. Only import manifests from your own trusted backups. Only manage trusted checkouts and Git configurations. A removable volume ID helps match drives and does not authenticate media.
 
 The app records ownership under .git\RepoSync-id and checks origin, volume and working state. Existing folder mappings cannot be adopted without the marker. Changing a mapping creates another clone and leaves the old files. A failed clone can leave a .RepoSync-* staging directory. Inspect before removing anything manually.

@@ -1,7 +1,7 @@
 from desktop_ui import DesktopUI
 from inbox_ui import Preferences
 import design
-import update_ui,github,onboarding
+import update_ui,github,onboarding,recovery
 import background
 from background_ui import BackgroundSettings
 from auto_settings import DownloadSettings,TITLE
@@ -380,6 +380,7 @@ class Window(QMainWindow,Explorer,DesktopUI):
         change=button('Change folder',self.change)
         remove=button('Remove',self.remove)
         row(v,label('Local copies','section'),None,edit,inspect,change,remove)
+        row(v,button('Recover download folder…',self.recover_folder),label('Encrypted recovery on this computer using your OS account.','muted'),None)
         self.dest=self.grid(v,'Repository|State|Branch|First download|Path')
         ui.bind(self.dest,(edit,1),(inspect,1),(change,1),(remove,0))
         v.addWidget(label('Changing a folder creates a new copy. Removing a destination keeps your files.','muted'))
@@ -877,6 +878,13 @@ class Window(QMainWindow,Explorer,DesktopUI):
         ids=ids or self.selected(self.repos,True)
         base=base or self.pick()
         if not base:return
+        root=Path(base)
+        if ((root/recovery.FILE).is_file()
+                and not any(Path(d['path']).parent.parent==root for d in self.db.rows('dest'))
+                and recovery.read(root/recovery.FILE)):
+            self.idle()
+            self.restore_downloads(root)
+            return
         errors=[]
         known={(x['volume'],os.path.normcase(x['path'][2:] if os.name=='nt' else x['path'])) for x in self.db.rows('dest')}
         for i in ids:
@@ -975,9 +983,29 @@ class Window(QMainWindow,Explorer,DesktopUI):
     def import_data(self):
         p,_=QFileDialog.getOpenFileName(self,'Import inventory','','Inventory (*.xlsx *.csv)')
         if p and self.ask('Merge tags and new paths from this trusted inventory?'):self.worker.add('Import',p)
+    def recover_folder(self):
+        self.idle()
+        base=self.pick()
+        if base:self.restore_downloads(Path(base))
+    def restore_downloads(self,root):
+        if not self.ask('Restore copies and reuse available GitHub sign-ins from this trusted folder?\n'+str(root)):return
+        before={a['id'] for a in self.db.rows('account')}
+        count,pending,skipped=recovery.restore(self.db,root)
+        restored={a['id'] for a in self.db.rows('account')}-before
+        for login in restored:
+            self.worker.add('Refresh',login,'authorized')
+        self.render()
+        self.nav.setCurrentRow(4)
+        ready=[i for i in pending if (r:=self.db.get('repo',self.db.get('dest',i)['repo'])).get('imported') or github.check_accounts(self.db,r)]
+        if ready and self.ask(f'Restart {len(ready)} available missing or unfinished downloads? Existing copies will be left alone.'):
+            for i in ready:
+                self.worker.add('Sync',i,'manual')
+        self.show_text('Folder recovery',f'{count} mappings restored. {len(pending)} missing or unfinished. {len(skipped)} existing or conflicting entries skipped.\n{len(restored)} saved accounts restored for verification. Reconnect missing or expired accounts.\nUse Synchronization → Sync selected for pending copies.\n'+'\n'.join(skipped))
     def recover(self):
         self.idle()
         p,_=QFileDialog.getOpenFileName(self,'Recover trusted RepoSync manifest','','Manifest (*.json)')
+        if p and Path(p).name==recovery.FILE:
+            return self.restore_downloads(Path(p).parent)
         if not p or not self.ask('Recover missing entries from your own trusted manifest? Reconnect GitHub afterwards.'):return
         data=json.loads(Path(p).read_text(encoding='utf8'))
         entries=[]
